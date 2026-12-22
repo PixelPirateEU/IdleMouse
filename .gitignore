@@ -1,0 +1,15 @@
+# CMake build output
+build/
+
+# Compiled QML C++ plugin (built via ./install.sh)
+plasmoid/contents/ui/idletime/
+
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Editor / OS clutter
+.DS_Store
+*~
+*.swp

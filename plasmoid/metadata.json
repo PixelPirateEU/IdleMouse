@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "IdleMouse"
+            }
+        ],
+        "Category": "Fun and Games",
+        "Description": "A cute storybook mouse appears on your desktop when the PC is idle",
+        "Description[de]": "Eine süße Bilderbuch-Maus erscheint auf dem Desktop, sobald der PC im Leerlauf ist",
+        "Icon": "input-mouse",
+        "Id": "org.idlemouse.widget",
+        "License": "GPL-3.0-or-later",
+        "Name": "IdleMouse",
+        "Name[de]": "IdleMouse",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

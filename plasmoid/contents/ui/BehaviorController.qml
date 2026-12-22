@@ -1,0 +1,905 @@
+import QtQuick
+
+Item {
+    id: controller
+
+    // Inputs from main.qml
+    property real stageWidth: 640
+    property real stageHeight: 240
+    property real configuredMouseSize: 180
+    property bool shouldShow: false
+    property int idleElapsedSeconds: 0
+
+    // Scene toggles from configuration
+    property bool enableCheese: true
+    property bool enableGroom: true
+    property bool enableSleep: true
+    property bool enableDance: true
+    property bool enableJump: true
+    property bool enableTeleport: true
+    property bool enableStartleExit: true
+
+    // Outputs for MouseActor & ParticleOverlay
+    readonly property real effectiveMouseSize: Math.max(72, Math.min(configuredMouseSize, stageHeight * 0.94, stageWidth * 0.92))
+    readonly property real minX: 4
+    readonly property real maxX: Math.max(minX, stageWidth - effectiveMouseSize - 4)
+    readonly property real actorY: Math.max(0, stageHeight - effectiveMouseSize)
+
+    property real actorX: (minX + maxX) / 2
+    property real actorOpacity: 0.0
+    property real hopOffset: 0.0
+    property real teleportScaleX: 1.0
+    property real teleportScaleY: 1.0
+    property real teleportOpacity: 1.0
+    property real teleportBeamX: 0.0
+    property bool facingRight: true
+    property string currentScene: "idle"
+    property string currentSprite: "idle_open"
+    property bool mouseVisible: false
+
+    // Internal state
+    property string _lifecycle: "hidden" // hidden | appearing | active | startled | scurrying
+    property string _lastScene: ""
+    property int _frameIndex: 0
+    property int _blinkPhase: 0
+    property bool _doubleBlinkPending: false
+    property int _choreoStepsLeft: 0
+    property bool _choreoDirRight: true
+    property real _jumpPeakHeight: 62.0
+    property real _teleportTargetX: 0.0
+    property int _teleportsLeft: 0
+
+    function randomRange(minVal, maxVal) {
+        return minVal + Math.random() * (maxVal - minVal)
+    }
+
+    function clampX(val) {
+        return Math.max(minX, Math.min(maxX, val))
+    }
+
+    function stopAllMotion() {
+        sceneTimer.stop()
+        frameTimer.stop()
+        blinkTimer.stop()
+        blinkCloseTimer.stop()
+        walkAnim.stop()
+        danceMoveAnim.stop()
+        jumpStepAnim.stop()
+        jumpPauseTimer.stop()
+        teleportAnim.stop()
+        teleportNextTimer.stop()
+        scurryAnim.stop()
+        fadeAnim.stop()
+        startleTimer.stop()
+        hopAnim.stop()
+        _choreoStepsLeft = 0
+        _teleportsLeft = 0
+        hopOffset = 0
+        teleportScaleX = 1.0
+        teleportScaleY = 1.0
+        teleportOpacity = 1.0
+    }
+
+    function enterStage() {
+        stopAllMotion()
+        mouseVisible = true
+        _lifecycle = "appearing"
+        _lastScene = ""
+
+        const canWalkIn = (maxX - minX) >= effectiveMouseSize * 0.65
+        if (canWalkIn) {
+            const fromLeft = Math.random() < 0.5
+            facingRight = fromLeft
+            actorX = fromLeft ? -effectiveMouseSize * 0.55 : stageWidth - effectiveMouseSize * 0.45
+            const targetX = clampX(fromLeft
+                ? randomRange(minX + (maxX - minX) * 0.15, minX + (maxX - minX) * 0.42)
+                : randomRange(minX + (maxX - minX) * 0.58, minX + (maxX - minX) * 0.85))
+
+            actorOpacity = 0.0
+            fadeAnim.to = 1.0
+            fadeAnim.duration = 420
+            fadeAnim.restart()
+
+            startWalkTo(targetX, false, function() {
+                if (_lifecycle === "appearing") {
+                    _lifecycle = "active"
+                    enterIdleSit(1800, 3200)
+                }
+            })
+        } else {
+            actorX = clampX((minX + maxX) / 2)
+            facingRight = true
+            currentScene = "idle"
+            currentSprite = "idle_open"
+            actorOpacity = 0.0
+            fadeAnim.to = 1.0
+            fadeAnim.duration = 450
+            fadeAnim.restart()
+            _lifecycle = "active"
+            enterIdleSit(1600, 3000)
+        }
+    }
+
+    function handleUserReturned() {
+        if (_lifecycle === "hidden" || _lifecycle === "startled" || _lifecycle === "scurrying") {
+            return
+        }
+        stopAllMotion()
+
+        if (!enableStartleExit) {
+            _lifecycle = "scurrying"
+            fadeAnim.to = 0.0
+            fadeAnim.duration = 160
+            fadeAnim.restart()
+            startleTimer.interval = 180
+            startleTimer.restart()
+            return
+        }
+
+        // Phase 1: Cute startled jump + "!"
+        _lifecycle = "startled"
+        currentScene = "startle"
+        currentSprite = "startle"
+        hopAnim.restart()
+
+        startleTimer.interval = 240
+        startleTimer.restart()
+    }
+
+    function beginScurryOut() {
+        _lifecycle = "scurrying"
+        currentScene = "scurry"
+        _frameIndex = 0
+        currentSprite = "walk_1"
+        frameTimer.interval = 70
+        frameTimer.restart()
+
+        // Sprint toward the nearest horizontal edge
+        const distLeft = actorX - minX
+        const distRight = maxX - actorX
+        const goRight = distRight < distLeft
+        facingRight = goRight
+        const exitX = goRight ? stageWidth + effectiveMouseSize * 0.2 : -effectiveMouseSize * 1.2
+
+        scurryAnim.to = exitX
+        scurryAnim.duration = 380
+        scurryAnim.restart()
+
+        fadeAnim.to = 0.0
+        fadeAnim.duration = 360
+        fadeAnim.restart()
+    }
+
+    function finishHide() {
+        stopAllMotion()
+        _lifecycle = "hidden"
+        mouseVisible = false
+        actorOpacity = 0.0
+        currentScene = "idle"
+        currentSprite = "idle_open"
+    }
+
+    function enterIdleSit(minMs, maxMs) {
+        frameTimer.stop()
+        currentScene = "idle"
+        currentSprite = "idle_open"
+        scheduleNextBlink()
+        sceneTimer.interval = Math.round(randomRange(minMs || 2200, maxMs || 4800))
+        sceneTimer.restart()
+    }
+
+    function scheduleNextBlink() {
+        blinkTimer.stop()
+        blinkCloseTimer.stop()
+        if (_lifecycle !== "active" || currentScene !== "idle") {
+            return
+        }
+        blinkTimer.interval = Math.round(randomRange(2000, 5200))
+        blinkTimer.restart()
+    }
+
+    function triggerBlinkNow() {
+        if (currentScene !== "idle") {
+            return
+        }
+        currentSprite = "idle_blink"
+        _doubleBlinkPending = Math.random() < 0.28
+        blinkCloseTimer.interval = 140
+        blinkCloseTimer.restart()
+    }
+
+    function pickNextScene() {
+        if (_lifecycle !== "active") {
+            return
+        }
+        blinkTimer.stop()
+        blinkCloseTimer.stop()
+
+        let candidates = []
+        candidates.push({ name: "sniff", weight: 22 })
+        candidates.push({ name: "listen", weight: 22 })
+
+        if ((maxX - minX) >= effectiveMouseSize * 0.35) {
+            candidates.push({ name: "walk", weight: 28 })
+        }
+        if (enableCheese) {
+            candidates.push({ name: "cheese", weight: 16 })
+        }
+        if (enableGroom) {
+            candidates.push({ name: "groom", weight: 16 })
+        }
+        if (enableDance) {
+            candidates.push({ name: "dance", weight: 20 })
+        }
+        if (enableJump) {
+            candidates.push({ name: "jump", weight: 20 })
+        }
+        if (enableTeleport) {
+            candidates.push({ name: "teleport", weight: 22 })
+        }
+        if (enableSleep && idleElapsedSeconds >= 120) {
+            candidates.push({ name: "sleep", weight: 14 })
+        }
+
+        // Prevent immediate repetition of the same scene
+        let filtered = candidates.filter(function(c) { return c.name !== _lastScene })
+        if (filtered.length === 0) {
+            filtered = candidates
+        }
+
+        let totalWeight = 0
+        for (let i = 0; i < filtered.length; ++i) {
+            totalWeight += filtered[i].weight
+        }
+        let roll = Math.random() * totalWeight
+        let chosen = filtered[0].name
+        for (let j = 0; j < filtered.length; ++j) {
+            roll -= filtered[j].weight
+            if (roll <= 0) {
+                chosen = filtered[j].name
+                break
+            }
+        }
+
+        runScene(chosen)
+    }
+
+    function runScene(sceneName) {
+        stopSceneTimersOnly()
+        _lastScene = sceneName
+        _frameIndex = 0
+
+        if (sceneName === "blink") {
+            currentScene = "idle"
+            currentSprite = "idle_open"
+            triggerBlinkNow()
+            sceneTimer.interval = 2200
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "sniff") {
+            currentScene = "sniff"
+            currentSprite = "sniff_1"
+            frameTimer.interval = 340
+            frameTimer.restart()
+            sceneTimer.interval = Math.round(randomRange(2800, 4500))
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "listen") {
+            currentScene = "listen"
+            currentSprite = "listen_1"
+            frameTimer.interval = 780
+            frameTimer.restart()
+            sceneTimer.interval = Math.round(randomRange(3200, 5000))
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "cheese") {
+            currentScene = "cheese"
+            currentSprite = "cheese_1"
+            frameTimer.interval = 420
+            frameTimer.restart()
+            sceneTimer.interval = Math.round(randomRange(4200, 6400))
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "groom") {
+            currentScene = "groom"
+            currentSprite = "groom_1"
+            frameTimer.interval = 460
+            frameTimer.restart()
+            sceneTimer.interval = Math.round(randomRange(3400, 5200))
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "sleep" || sceneName === "yawn") {
+            currentScene = "yawn"
+            currentSprite = "yawn"
+            sceneTimer.interval = 1650
+            sceneTimer.restart()
+            return
+        }
+
+        if (sceneName === "walk") {
+            const span = maxX - minX
+            if (span < 24) {
+                enterIdleSit(1500, 2800)
+                return
+            }
+            // Pick a target sufficiently far away from current actorX
+            let target = actorX
+            for (let tries = 0; tries < 6; ++tries) {
+                const candidate = randomRange(minX, maxX)
+                if (Math.abs(candidate - actorX) >= Math.min(span * 0.35, 160)) {
+                    target = candidate
+                    break
+                }
+                target = candidate
+            }
+            facingRight = target >= actorX
+            startWalkTo(target, false, function() {
+                if (_lifecycle === "active") {
+                    enterIdleSit(2000, 4200)
+                }
+            })
+            return
+        }
+
+        if (sceneName === "dance") {
+            startDanceRoutine()
+            return
+        }
+
+        if (sceneName === "jump") {
+            startJumpRoutine()
+            return
+        }
+
+        if (sceneName === "teleport") {
+            startTeleportRoutine()
+            return
+        }
+
+        if (sceneName === "startle") {
+            // Preview startle without permanently hiding when in preview mode
+            currentScene = "startle"
+            currentSprite = "startle"
+            hopAnim.restart()
+            sceneTimer.interval = 1300
+            sceneTimer.restart()
+            return
+        }
+
+        enterIdleSit(2000, 4000)
+    }
+
+    function stopSceneTimersOnly() {
+        sceneTimer.stop()
+        frameTimer.stop()
+        blinkTimer.stop()
+        blinkCloseTimer.stop()
+        walkAnim.stop()
+        danceMoveAnim.stop()
+        jumpStepAnim.stop()
+        jumpPauseTimer.stop()
+        teleportAnim.stop()
+        teleportNextTimer.stop()
+        _choreoStepsLeft = 0
+        _teleportsLeft = 0
+        hopOffset = 0
+        teleportScaleX = 1.0
+        teleportScaleY = 1.0
+        teleportOpacity = 1.0
+    }
+
+    // --- Sci-Fi / Magical Teleport routine across the screen ---
+    function startTeleportRoutine() {
+        _teleportsLeft = Math.random() < 0.38 ? 2 : 1
+        runNextTeleportJump()
+    }
+
+    function runNextTeleportJump() {
+        if (_lifecycle !== "active") {
+            return
+        }
+        if (_teleportsLeft <= 0) {
+            teleportScaleX = 1.0
+            teleportScaleY = 1.0
+            teleportOpacity = 1.0
+            enterIdleSit(2000, 4000)
+            return
+        }
+        _teleportsLeft -= 1
+
+        const span = maxX - minX
+        let target = actorX
+        if (span >= 36) {
+            // Pick a clearly distinct teleport destination across the stage
+            for (let tries = 0; tries < 8; ++tries) {
+                const candidate = randomRange(minX, maxX)
+                if (Math.abs(candidate - actorX) >= Math.min(span * 0.48, 220)) {
+                    target = candidate
+                    break
+                }
+                target = candidate
+            }
+        }
+        _teleportTargetX = clampX(target)
+        teleportBeamX = actorX
+        currentScene = "teleport_out"
+        currentSprite = "listen_1"
+        teleportScaleX = 1.0
+        teleportScaleY = 1.0
+        teleportOpacity = 1.0
+        teleportAnim.restart()
+    }
+
+    // --- Rhythmic dance routine across the screen ---
+    function startDanceRoutine() {
+        currentScene = "dance"
+        _frameIndex = 0
+        currentSprite = "dance_1"
+        frameTimer.interval = 260
+        frameTimer.restart()
+
+        const span = maxX - minX
+        // Choose initial direction with more room to boogie across the screen
+        _choreoDirRight = (maxX - actorX) >= (actorX - minX)
+        facingRight = _choreoDirRight
+        _choreoStepsLeft = span >= 50 ? Math.floor(randomRange(3, 5)) : 1
+        runNextDanceStep()
+    }
+
+    function runNextDanceStep() {
+        if (_lifecycle !== "active" || currentScene !== "dance") {
+            return
+        }
+        if (_choreoStepsLeft <= 0) {
+            enterIdleSit(2000, 4000)
+            return
+        }
+        _choreoStepsLeft -= 1
+
+        const span = maxX - minX
+        if (span < 40) {
+            // Narrow widget: groove joyfully in place for ~3.8 s
+            sceneTimer.interval = 3800
+            sceneTimer.restart()
+            return
+        }
+
+        const stepDist = Math.min(span * 0.72, randomRange(110, 220))
+        let target = _choreoDirRight ? (actorX + stepDist) : (actorX - stepDist)
+        if (target > maxX - 6) {
+            target = maxX - 6
+            _choreoDirRight = false
+        } else if (target < minX + 6) {
+            target = minX + 6
+            _choreoDirRight = true
+        } else {
+            // Playfully alternate groove direction for the next boogie leg
+            _choreoDirRight = !_choreoDirRight
+        }
+
+        facingRight = target >= actorX
+        const dist = Math.abs(target - actorX)
+        danceMoveAnim.to = target
+        danceMoveAnim.duration = Math.max(700, Math.round((dist / 135.0) * 1000))
+        danceMoveAnim.restart()
+    }
+
+    // --- Joyful parabolic leaping routine across the screen ---
+    function startJumpRoutine() {
+        currentScene = "jump"
+        _frameIndex = 0
+        currentSprite = "jump_1"
+        frameTimer.stop()
+
+        const span = maxX - minX
+        _choreoDirRight = (maxX - actorX) >= (actorX - minX)
+        facingRight = _choreoDirRight
+        _choreoStepsLeft = Math.floor(randomRange(3, 6))
+        _jumpPeakHeight = Math.max(36, Math.min(76, stageHeight * 0.34))
+        runNextJumpHop()
+    }
+
+    function runNextJumpHop() {
+        if (_lifecycle !== "active" || currentScene !== "jump") {
+            return
+        }
+        if (_choreoStepsLeft <= 0) {
+            hopOffset = 0
+            enterIdleSit(2000, 4200)
+            return
+        }
+        _choreoStepsLeft -= 1
+
+        const span = maxX - minX
+        let target = actorX
+        if (span >= 32) {
+            const hopDist = Math.min(span * 0.45, randomRange(90, 155))
+            if (_choreoDirRight && actorX + hopDist > maxX) {
+                _choreoDirRight = false
+            } else if (!_choreoDirRight && actorX - hopDist < minX) {
+                _choreoDirRight = true
+            }
+            target = clampX(_choreoDirRight ? (actorX + hopDist) : (actorX - hopDist))
+            facingRight = target >= actorX
+        } else {
+            facingRight = !facingRight
+        }
+
+        currentSprite = "jump_1"
+        jumpMoveX.to = target
+        jumpStepAnim.restart()
+    }
+
+    property var _walkDoneCallback: null
+
+    function startWalkTo(targetX, fast, doneCb) {
+        _walkDoneCallback = doneCb || null
+        currentScene = fast ? "scurry" : "walk"
+        _frameIndex = 0
+        currentSprite = "walk_1"
+        frameTimer.interval = fast ? 75 : 155
+        frameTimer.restart()
+
+        const distance = Math.abs(targetX - actorX)
+        const speedPxPerSec = fast ? 520.0 : 105.0
+        const dur = Math.max(260, Math.round((distance / speedPxPerSec) * 1000))
+
+        walkAnim.to = targetX
+        walkAnim.duration = dur
+        walkAnim.restart()
+    }
+
+    function triggerTestScene(sceneName) {
+        if (!sceneName || sceneName.length === 0) {
+            return
+        }
+        if (_lifecycle === "hidden" || _lifecycle === "startled" || _lifecycle === "scurrying") {
+            stopAllMotion()
+            mouseVisible = true
+            actorOpacity = 1.0
+            actorX = clampX(actorX)
+            _lifecycle = "active"
+        } else if (_lifecycle === "appearing") {
+            walkAnim.stop()
+            actorOpacity = 1.0
+            actorX = clampX(actorX)
+            _lifecycle = "active"
+        }
+        runScene(sceneName)
+    }
+
+    onShouldShowChanged: {
+        if (shouldShow) {
+            if (_lifecycle === "hidden" || _lifecycle === "startled" || _lifecycle === "scurrying") {
+                enterStage()
+            }
+        } else {
+            handleUserReturned()
+        }
+    }
+
+    onStageWidthChanged: {
+        if (_lifecycle === "active" && currentScene !== "walk") {
+            actorX = clampX(actorX)
+        }
+    }
+
+    // --- Timers & Animations ---
+
+    Timer {
+        id: sceneTimer
+        repeat: false
+        onTriggered: {
+            if (controller._lifecycle !== "active") {
+                return
+            }
+            if (controller.currentScene === "idle") {
+                controller.pickNextScene()
+            } else if (controller.currentScene === "yawn") {
+                // Transition smoothly from yawn into cozy sleep
+                controller.currentScene = "sleep"
+                controller._frameIndex = 0
+                controller.currentSprite = "sleep_1"
+                frameTimer.interval = 1400
+                frameTimer.restart()
+                sceneTimer.interval = Math.round(controller.randomRange(8500, 14500))
+                sceneTimer.restart()
+            } else {
+                controller.enterIdleSit(2200, 4800)
+            }
+        }
+    }
+
+    Timer {
+        id: frameTimer
+        repeat: true
+        onTriggered: {
+            controller._frameIndex = (controller._frameIndex + 1) % 4
+            switch (controller.currentScene) {
+            case "walk":
+            case "scurry":
+                controller.currentSprite = "walk_" + (controller._frameIndex + 1)
+                break
+            case "sniff":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "sniff_1" : "sniff_2"
+                break
+            case "listen":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "listen_1" : "listen_2"
+                break
+            case "cheese":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "cheese_1" : "cheese_2"
+                break
+            case "groom":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "groom_1" : "groom_2"
+                break
+            case "sleep":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "sleep_1" : "sleep_2"
+                break
+            case "dance":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "dance_1" : "dance_2"
+                break
+            }
+        }
+    }
+
+    Timer {
+        id: blinkTimer
+        repeat: false
+        onTriggered: controller.triggerBlinkNow()
+    }
+
+    Timer {
+        id: blinkCloseTimer
+        repeat: false
+        onTriggered: {
+            if (controller.currentScene !== "idle") {
+                return
+            }
+            if (controller.currentSprite === "idle_blink") {
+                controller.currentSprite = "idle_open"
+                if (controller._doubleBlinkPending) {
+                    controller._doubleBlinkPending = false
+                    blinkCloseTimer.interval = 130
+                    blinkCloseTimer.restart()
+                } else {
+                    controller.scheduleNextBlink()
+                }
+            } else {
+                controller.currentSprite = "idle_blink"
+                blinkCloseTimer.interval = 130
+                blinkCloseTimer.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: startleTimer
+        repeat: false
+        onTriggered: {
+            if (controller._lifecycle === "startled") {
+                controller.beginScurryOut()
+            } else if (controller._lifecycle === "scurrying") {
+                controller.finishHide()
+            }
+        }
+    }
+
+    NumberAnimation {
+        id: walkAnim
+        target: controller
+        property: "actorX"
+        easing.type: Easing.InOutSine
+        onFinished: {
+            frameTimer.stop()
+            const cb = controller._walkDoneCallback
+            controller._walkDoneCallback = null
+            if (cb) {
+                cb()
+            }
+        }
+    }
+
+    NumberAnimation {
+        id: danceMoveAnim
+        target: controller
+        property: "actorX"
+        easing.type: Easing.InOutSine
+        onFinished: {
+            if (controller._lifecycle === "active" && controller.currentScene === "dance") {
+                controller.runNextDanceStep()
+            }
+        }
+    }
+
+    ParallelAnimation {
+        id: jumpStepAnim
+        NumberAnimation {
+            id: jumpMoveX
+            target: controller
+            property: "actorX"
+            duration: 540
+            easing.type: Easing.Linear
+        }
+        SequentialAnimation {
+            NumberAnimation {
+                target: controller
+                property: "hopOffset"
+                from: 0
+                to: -controller._jumpPeakHeight
+                duration: 270
+                easing.type: Easing.OutQuad
+            }
+            ScriptAction {
+                script: {
+                    if (controller.currentScene === "jump") {
+                        controller.currentSprite = "jump_2"
+                    }
+                }
+            }
+            NumberAnimation {
+                target: controller
+                property: "hopOffset"
+                to: 0
+                duration: 270
+                easing.type: Easing.InQuad
+            }
+        }
+        onFinished: {
+            if (controller._lifecycle === "active" && controller.currentScene === "jump") {
+                controller.currentSprite = "idle_open"
+                jumpPauseTimer.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: jumpPauseTimer
+        interval: 130
+        repeat: false
+        onTriggered: {
+            if (controller._lifecycle === "active" && controller.currentScene === "jump") {
+                controller.runNextJumpHop()
+            }
+        }
+    }
+
+    SequentialAnimation {
+        id: teleportAnim
+
+        // Phase 1: Dematerialize into vertical transporter beam
+        ParallelAnimation {
+            NumberAnimation {
+                target: controller
+                property: "teleportScaleX"
+                from: 1.0
+                to: 0.14
+                duration: 340
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                target: controller
+                property: "teleportScaleY"
+                from: 1.0
+                to: 1.38
+                duration: 340
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                target: controller
+                property: "teleportOpacity"
+                from: 1.0
+                to: 0.0
+                duration: 320
+                easing.type: Easing.InQuad
+            }
+        }
+
+        // Phase 2: Instantaneous warp to target position
+        ScriptAction {
+            script: {
+                controller.actorX = controller._teleportTargetX
+                controller.teleportBeamX = controller._teleportTargetX
+                controller.facingRight = (controller.actorX <= (controller.minX + controller.maxX) / 2)
+                controller.currentScene = "teleport_in"
+                controller.currentSprite = "idle_open"
+            }
+        }
+        PauseAnimation { duration: 130 }
+
+        // Phase 3: Materialize with bouncy pop at destination
+        ParallelAnimation {
+            NumberAnimation {
+                target: controller
+                property: "teleportScaleX"
+                from: 0.14
+                to: 1.0
+                duration: 380
+                easing.type: Easing.OutBack
+            }
+            NumberAnimation {
+                target: controller
+                property: "teleportScaleY"
+                from: 1.38
+                to: 1.0
+                duration: 380
+                easing.type: Easing.OutBack
+            }
+            NumberAnimation {
+                target: controller
+                property: "teleportOpacity"
+                from: 0.0
+                to: 1.0
+                duration: 280
+                easing.type: Easing.OutQuad
+            }
+        }
+
+        onFinished: {
+            if (controller._lifecycle !== "active") {
+                return
+            }
+            if (controller._teleportsLeft > 0) {
+                controller.currentScene = "idle"
+                controller.currentSprite = "listen_1"
+                teleportNextTimer.restart()
+            } else {
+                controller.enterIdleSit(2000, 4200)
+            }
+        }
+    }
+
+    Timer {
+        id: teleportNextTimer
+        interval: 620
+        repeat: false
+        onTriggered: {
+            if (controller._lifecycle === "active") {
+                controller.runNextTeleportJump()
+            }
+        }
+    }
+
+    NumberAnimation {
+        id: scurryAnim
+        target: controller
+        property: "actorX"
+        easing.type: Easing.InQuad
+        onFinished: controller.finishHide()
+    }
+
+    NumberAnimation {
+        id: fadeAnim
+        target: controller
+        property: "actorOpacity"
+        easing.type: Easing.InOutQuad
+    }
+
+    SequentialAnimation {
+        id: hopAnim
+        NumberAnimation {
+            target: controller
+            property: "hopOffset"
+            from: 0
+            to: -18
+            duration: 110
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: controller
+            property: "hopOffset"
+            to: 0
+            duration: 130
+            easing.type: Easing.InQuad
+        }
+    }
+}

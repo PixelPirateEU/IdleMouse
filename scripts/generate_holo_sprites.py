@@ -508,9 +508,9 @@ def draw_holo_snout_and_mouth(ctx, cx, cy, mouth_mode="grin", cheek_puff=0.0,
         ctx.curve_to(8, 27, 22, 26, 30, 20)
         holo_stroke(ctx, primary=primary, core=core, width=2.4, glow_alpha=0.8)
     elif mouth_mode == "sniff_scrunch":
-        ctx.move_to(2, 21)
-        ctx.curve_to(12, 16, 22, 23, 32, 18)
-        holo_stroke(ctx, primary=primary, core=core, width=2.5)
+        ctx.move_to(0, 17)
+        ctx.curve_to(10, 25, 24, 24, 34, 16)
+        holo_stroke(ctx, primary=primary, core=core, width=2.4)
 
     # Glowing luminous holographic nose node
     draw_oval_path(ctx, 27, -4, 15, 11, rot=-0.12)
@@ -644,31 +644,45 @@ def render_pose(name: str, out_path: Path):
         draw_holo_snout_and_mouth(ctx, bx + 28, by - 8, mouth_mode="grin")
 
     elif name in ("sniff_1", "sniff_2"):
+        # Cute curious forward-leaning HoloHUD ground-scan pose — unified transform, ZERO gap!
         is_alt = (name == "sniff_2")
-        bx, by = 224, 336 + (5 if is_alt else 0)
-        draw_emitter_pad(ctx, bx + 22, BASELINE_Y + 2, rx=135)
-        draw_holo_tail(ctx, bx - 90, by - 26, "up")
-        draw_holo_leg_and_foot(ctx, bx - 68, by + 20, bx - 84, BASELINE_Y - 16, -0.08, is_far=True)
-        draw_holo_leg_and_foot(ctx, bx - 44, by + 28, bx - 42, BASELINE_Y - 14, 0.04)
-        draw_holo_arm(ctx, bx + 42, by + 48, bx + 68, BASELINE_Y - 18, 18, is_far=True)
+        bx, by = 226, 332 + (6 if is_alt else 0)
+        lean = 0.72 if is_alt else 0.58
+
+        draw_emitter_pad(ctx, bx + 20, BASELINE_Y + 2, rx=130)
+        draw_holo_tail(ctx, bx - 78, by + 34, "up")
+        draw_holo_leg_and_foot(ctx, bx - 48, by + 64, bx - 64, BASELINE_Y - 16, -0.04, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 18, by + 70, bx - 20, BASELINE_Y - 14, 0.04)
 
         ctx.save()
         ctx.translate(bx, by)
-        ctx.rotate(1.16 + (0.07 if is_alt else 0.0))
-        draw_holo_body(ctx, 0, 0, bw=150, bh=228)
+        ctx.rotate(lean)
+
+        draw_holo_ear(ctx, 50, -114, 44, 48, rot=0.22, is_far=True)
+        draw_holo_arm(ctx, 48, 8, 96, 56, 18, is_far=True)
+        draw_holo_body(ctx, 0, 0, bw=156, bh=222)
+        draw_holo_ear(ctx, -56, -110, 52, 56, rot=-0.18 + (0.08 if is_alt else 0.0))
+        draw_holo_arm(ctx, -38, 22, 28, 72, 19)
+
+        draw_holo_eyes(
+            ctx, 20, -52,
+            mode="open",
+            pupil_dx=7, pupil_dy=6,
+            brow_mode="high_curious" if not is_alt else "happy",
+            eye_scale=0.96,
+        )
+        draw_holo_snout_and_mouth(
+            ctx, 28, -8 + (2 if is_alt else 0),
+            mouth_mode="tiny_o" if is_alt else "sniff_scrunch",
+            snout_scale=0.96,
+        )
         ctx.restore()
 
-        draw_holo_arm(ctx, bx + 26, by + 56, bx + 48, BASELINE_Y - 16, 19)
-        draw_holo_ear(ctx, bx + 104, by - 30, 40, 44, rot=0.72, is_far=True, folded=is_alt)
-        draw_holo_ear(ctx, bx + 44, by - 46, 48, 52, rot=0.22 + (0.18 if is_alt else 0.0), folded=is_alt)
-        draw_holo_eyes(ctx, bx + 90, by + 26, mode="squint_focus", pupil_dx=7, pupil_dy=6, brow_mode="focus", eye_scale=0.88)
-        draw_holo_snout_and_mouth(ctx, bx + 104, by + 68 + (3 if is_alt else 0), mouth_mode="sniff_scrunch", snout_scale=0.94)
-
-        # Sci-fi ground scanner laser waves from nose!
+        # Gentle emerald HUD ground-scanner arcs near her nose!
         for i in range(3):
-            r = 16 + i * 14 + (6 if is_alt else 0)
+            r = 14 + i * 13 + (5 if is_alt else 0)
             ctx.new_path()
-            ctx.arc(bx + 150, BASELINE_Y - 26, r, 0.15, math.pi * 0.72)
+            ctx.arc(bx + 102, BASELINE_Y - 36, r, 0.15, math.pi * 0.72)
             holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=1.8, glow_alpha=0.85 - i * 0.22)
 
     elif name in ("walk_1", "walk_2", "walk_3", "walk_4"):

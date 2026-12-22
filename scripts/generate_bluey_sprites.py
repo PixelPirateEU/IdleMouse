@@ -404,10 +404,11 @@ def draw_snout_and_mouth(ctx, cx, cy, mouth_mode="grin", cheek_puff=0.0,
         ctx.stroke()
 
     elif mouth_mode == "sniff_scrunch":
+        # Cute gentle curious smile while sniffing
         ctx.new_path()
-        ctx.move_to(2, 22)
-        ctx.curve_to(12, 16, 22, 24, 32, 18)
-        ctx.set_line_width(5.0)
+        ctx.move_to(0, 17)
+        ctx.curve_to(10, 25, 24, 24, 34, 16)
+        ctx.set_line_width(4.8)
         set_rgba(ctx, C_OUTLINE)
         ctx.stroke()
 
@@ -560,43 +561,60 @@ def render_pose(name: str, out_path: Path):
             draw_snout_and_mouth(ctx, bx + 28, by - 8, mouth_mode="grin")
 
     elif name in ("sniff_1", "sniff_2"):
-        # Hilarious butt-up-in-the-air intense floor sniffing with seamlessly connected head & legs!
+        # Cute curious forward-leaning sniffing pose — head, eyes & snout in the
+        # EXACT same rotated body frame so there is ZERO gap and zero angry look!
         is_alt = (name == "sniff_2")
-        bx, by = 224, 336 + (5 if is_alt else 0)
-        draw_tail(ctx, bx - 90, by - 26, "up_wiggly")
-        # Connected hind legs propping round blue butt up in the air!
-        draw_leg_and_foot(ctx, bx - 68, by + 20, bx - 84, BASELINE_Y - 16, -0.08, C_FUR_DARK, 24)
-        draw_leg_and_foot(ctx, bx - 44, by + 28, bx - 42, BASELINE_Y - 14, 0.04, C_FUR, 25)
-        # Far front arm bracing on ground
-        draw_arm(ctx, bx + 42, by + 48, bx + 68, BASELINE_Y - 18, 19, C_CREAM, C_FUR_DARK, 13)
+        bx, by = 226, 332 + (6 if is_alt else 0)
+        lean = 0.72 if is_alt else 0.58
 
-        # Tilted marshmallow body diving forward toward floor
+        draw_tail(ctx, bx - 78, by + 34, "up_wiggly")
+        # Connected hind legs planted firmly on BASELINE_Y
+        draw_leg_and_foot(ctx, bx - 48, by + 64, bx - 64, BASELINE_Y - 16, -0.04, C_FUR_DARK, 24)
+        draw_leg_and_foot(ctx, bx - 18, by + 70, bx - 20, BASELINE_Y - 14, 0.04, C_FUR, 25)
+
+        # Draw far ear, body, near ear, eyes & snout inside ONE unified tilted body transform
         ctx.save()
         ctx.translate(bx, by)
-        ctx.rotate(1.16 + (0.07 if is_alt else 0.0))
-        draw_upright_body(ctx, 0, 0, bw=152, bh=232)
+        ctx.rotate(lean)
+
+        # Far ear & far front paw reaching gently toward the floor
+        draw_ear(ctx, 50, -114, 44, 48, rot=0.22, is_far=True)
+        draw_arm(ctx, 48, 8, 96, 56, 19, C_CREAM, C_FUR_DARK, 14)
+
+        # Rounded Bluey body
+        draw_upright_body(ctx, 0, 0, bw=158, bh=224)
+
+        # Near ear perked curiously forward
+        draw_ear(ctx, -56, -110, 52, 56, rot=-0.18 + (0.08 if is_alt else 0.0))
+
+        # Near front paw resting sweetly near floor/chest
+        draw_arm(ctx, -38, 22, 28, 72, 21, C_CREAM, C_FUR, 15)
+
+        # Friendly, big bright curious eyes looking down at the ground + happy raised brows!
+        draw_bluey_eyes(
+            ctx, 20, -52,
+            mode="open",
+            pupil_dx=7, pupil_dy=6,
+            brow_mode="high_curious" if not is_alt else "happy",
+            eye_scale=0.96,
+        )
+        # Seamlessly attached snout right on the face (same coordinates as idle_open!)
+        draw_snout_and_mouth(
+            ctx, 28, -8 + (2 if is_alt else 0),
+            mouth_mode="tiny_o" if is_alt else "sniff_scrunch",
+            snout_scale=0.96,
+        )
         ctx.restore()
 
-        # Near front arm bracing on ground
-        draw_arm(ctx, bx + 26, by + 56, bx + 48, BASELINE_Y - 16, 20, C_CREAM, C_FUR, 14)
-
-        # Flopped ears directly attached to lowered head
-        draw_ear(ctx, bx + 104, by - 30, 40, 44, rot=0.72, is_far=True, folded=is_alt)
-        draw_ear(ctx, bx + 44, by - 46, 48, 52, rot=0.22 + (0.18 if is_alt else 0.0), folded=is_alt)
-
-        # Eyes & snout seated right on the front of the tilted head (zero gap!)
-        draw_bluey_eyes(ctx, bx + 90, by + 26, mode="squint_focus", pupil_dx=7, pupil_dy=6, brow_mode="focus", eye_scale=0.88)
-        draw_snout_and_mouth(ctx, bx + 104, by + 68 + (3 if is_alt else 0), mouth_mode="sniff_scrunch", snout_scale=0.94)
-
-        # Wavy cartoon scent/sniff lines rising from the floor
-        ctx.set_line_width(4.4)
+        # Soft playful scent wisps rising gently from the floor near her rosy nose
+        ctx.set_line_width(4.0)
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-        set_rgba(ctx, (0.42, 0.72, 0.96, 0.88))
+        set_rgba(ctx, (0.45, 0.74, 0.96, 0.85))
         for i in range(2):
-            sx = bx + 162 + i * 16
-            sy = BASELINE_Y - 14 - (4 if is_alt else 0)
+            sx = bx + 114 + i * 15
+            sy = BASELINE_Y - 18 - (6 if is_alt else 0)
             ctx.move_to(sx, sy)
-            ctx.curve_to(sx - 8, sy - 14, sx + 10, sy - 26, sx - 2, sy - 38)
+            ctx.curve_to(sx - 7, sy - 13, sx + 9, sy - 24, sx - 1, sy - 35)
         ctx.stroke()
 
     elif name in ("walk_1", "walk_2", "walk_3", "walk_4"):

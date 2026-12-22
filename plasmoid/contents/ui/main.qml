@@ -106,6 +106,15 @@ PlasmoidItem {
             }
         },
         PlasmaCore.Action {
+            text: i18n("Zufällige Extra-Szene testen")
+            icon.name: "games-highscores"
+            visible: root.activeMouseStyle !== "storybook"
+            onTriggered: {
+                Plasmoid.configuration.previewMode = true
+                behavior.triggerRandomExtraScene()
+            }
+        },
+        PlasmaCore.Action {
             text: i18n("Szene testen: Einnicken")
             icon.name: "system-suspend"
             onTriggered: {
@@ -191,6 +200,7 @@ PlasmoidItem {
             stageWidth: stage.width
             stageHeight: stage.height
             configuredMouseSize: Plasmoid.configuration.mouseSize
+            mouseStyle: root.activeMouseStyle
             shouldShow: root.shouldShowMouse
             idleElapsedSeconds: idleMonitor.idleElapsedSeconds
             enableCheese: Plasmoid.configuration.enableCheeseScene
@@ -199,6 +209,14 @@ PlasmoidItem {
             enableDance: Plasmoid.configuration.enableDanceScene
             enableJump: Plasmoid.configuration.enableJumpScene
             enableTeleport: Plasmoid.configuration.enableTeleportScene
+            enableHacker: Plasmoid.configuration.enableHackerScene
+            enableChase: Plasmoid.configuration.enableChaseScene
+            enableKnock: Plasmoid.configuration.enableKnockScene
+            enableRoll: Plasmoid.configuration.enableRollScene
+            enableBubbles: Plasmoid.configuration.enableBubblesScene
+            enableCoffee: Plasmoid.configuration.enableCoffeeScene
+            enableJetpack: Plasmoid.configuration.enableJetpackScene
+            enableJuggle: Plasmoid.configuration.enableJuggleScene
             enableStartleExit: Plasmoid.configuration.enableStartleExit
         }
 
@@ -215,6 +233,8 @@ PlasmoidItem {
             facingRight: behavior.facingRight
             mouseStyle: root.activeMouseStyle
             hopOffset: behavior.hopOffset
+            rollAngle: behavior.rollAngle
+            coffeeJitterX: behavior.coffeeJitterX
             teleportScaleX: behavior.teleportScaleX
             teleportScaleY: behavior.teleportScaleY
             teleportOpacity: behavior.teleportOpacity
@@ -231,6 +251,21 @@ PlasmoidItem {
             actorSize: behavior.effectiveMouseSize
             teleportBeamX: behavior.teleportBeamX
             facingRight: behavior.facingRight
+        }
+
+        ExtraSceneOverlay {
+            id: extraOverlay
+            anchors.fill: parent
+            active: behavior.mouseVisible && behavior.actorOpacity > 0.2
+            mouseStyle: root.activeMouseStyle
+            currentScene: behavior.currentScene
+            actorX: behavior.actorX
+            actorY: behavior.actorY
+            actorSize: behavior.effectiveMouseSize
+            facingRight: behavior.facingRight
+            chaseTargetX: behavior.chaseTargetX
+            chaseTargetY: behavior.chaseTargetY
+            knockPulse: behavior.knockPulse
         }
     }
 }

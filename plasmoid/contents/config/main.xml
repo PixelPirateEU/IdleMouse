@@ -36,6 +36,30 @@
     <entry name="enableTeleportScene" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="enableHackerScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableChaseScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableKnockScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableRollScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableBubblesScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableCoffeeScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableJetpackScene" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="enableJuggleScene" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="enableStartleExit" type="Bool">
       <default>true</default>
     </entry>

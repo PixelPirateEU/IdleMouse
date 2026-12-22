@@ -8,6 +8,8 @@ Item {
     property bool facingRight: true
     property string mouseStyle: "holo"
     property real hopOffset: 0
+    property real rollAngle: 0.0
+    property real coffeeJitterX: 0.0
     property real teleportScaleX: 1.0
     property real teleportScaleY: 1.0
     property real teleportOpacity: 1.0
@@ -16,7 +18,7 @@ Item {
     readonly property bool isHoloStyle: mouseStyle === "holo"
     readonly property bool isCartoonStyle: mouseStyle === "bluey" || mouseStyle === "holo"
 
-    readonly property var spriteKeys: [
+    readonly property var baseSpriteKeys: [
         "idle_open", "idle_blink",
         "sniff_1", "sniff_2",
         "walk_1", "walk_2", "walk_3", "walk_4",
@@ -28,6 +30,28 @@ Item {
         "jump_1", "jump_2",
         "startle"
     ]
+
+    readonly property var extraFunSpriteKeys: [
+        "hacker_1", "hacker_2",
+        "chase_1", "chase_2",
+        "knock_1", "knock_2",
+        "roll_1", "roll_2",
+        "bubbles_1", "bubbles_2",
+        "coffee_1", "coffee_2",
+        "jetpack_1", "jetpack_2",
+        "juggle_1", "juggle_2"
+    ]
+
+    readonly property var activeSpriteKeys: isCartoonStyle
+        ? baseSpriteKeys.concat(extraFunSpriteKeys)
+        : baseSpriteKeys
+
+    readonly property string resolvedSpriteName: {
+        if (!isCartoonStyle && extraFunSpriteKeys.indexOf(spriteName) !== -1) {
+            return "idle_open"
+        }
+        return spriteName
+    }
 
     // Subtle secondary motion properties
     property real breathScale: 1.0
@@ -109,10 +133,13 @@ Item {
     Item {
         id: visualRig
         anchors.fill: parent
+        x: actor.coffeeJitterX
         y: actor.hopOffset + actor.walkBob
         opacity: (actor.isHoloStyle ? actor.holoPulseOpacity : 1.0) * actor.teleportOpacity
-        transformOrigin: Item.Bottom
-        rotation: actor.facingRight ? actor.bodyTilt : -actor.bodyTilt
+        transformOrigin: actor.scene === "roll" ? Item.Center : Item.Bottom
+        rotation: actor.scene === "roll"
+            ? actor.rollAngle
+            : (actor.facingRight ? actor.bodyTilt : -actor.bodyTilt)
 
         transform: [
             Scale {
@@ -129,12 +156,12 @@ Item {
             anchors.fill: parent
 
             Repeater {
-                model: actor.spriteKeys
+                model: actor.activeSpriteKeys
                 delegate: Image {
                     required property string modelData
                     anchors.fill: parent
                     source: Qt.resolvedUrl("assets/sprites/" + actor.spriteFolder + "/" + modelData + ".png")
-                    visible: actor.spriteName === modelData
+                    visible: actor.resolvedSpriteName === modelData
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     mipmap: true

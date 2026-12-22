@@ -352,8 +352,8 @@ def draw_holo_eyes(ctx, cx, cy, mode="open", pupil_dx=4.0, pupil_dy=0.0,
     e_left = (-20, 0, 20, 25)
     e_right = (18, -2, 17, 23)
 
-    if mode in ("open", "wide", "side", "squint_focus"):
-        for (ex, ey, rx, ry) in (e_right, e_left):
+    if mode in ("open", "wide", "side", "squint_focus", "dizzy"):
+        for idx, (ex, ey, rx, ry) in enumerate((e_right, e_left)):
             if mode == "wide":
                 rx *= 1.18
                 ry *= 1.22
@@ -368,8 +368,8 @@ def draw_holo_eyes(ctx, cx, cy, mode="open", pupil_dx=4.0, pupil_dy=0.0,
             # Luminous holographic iris/pupil
             prx = 4.6 if mode == "wide" else 8.5
             pry = 5.6 if mode == "wide" else 11.5
-            px = ex + pupil_dx
-            py = ey + pupil_dy
+            px = ex + (pupil_dx if mode != "dizzy" else (6 if idx == 0 else -5))
+            py = ey + (pupil_dy if mode != "dizzy" else (-7 if idx == 0 else 7))
             draw_oval_path(ctx, px, py, prx, pry)
             ctx.set_source_rgba(*rgba(core, 0.96))
             ctx.fill_preserve()
@@ -617,8 +617,91 @@ def draw_hud_reticle(ctx, cx, cy, r=148.0, alert=True):
         holo_stroke(ctx, primary=primary, core=core, width=3.0, glow_alpha=0.95)
 
 
+def draw_holo_terminal(ctx, cx, cy, pulse=False):
+    """Floating holographic 3D HUD keyboard & glowing emerald code screen."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    # Floating vertical HUD code panel
+    ctx.new_path()
+    ctx.move_to(10, -56)
+    ctx.line_to(80, -66)
+    ctx.line_to(66, 8)
+    ctx.line_to(-4, 14)
+    ctx.close_path()
+    holo_fill_and_glow(ctx, primary=H_GREEN, secondary=H_CYAN, core=H_ICE, glass_alpha=0.34, lw=2.4, with_mesh=False, with_scanlines=True)
+
+    # Tiny glowing emerald code lines inside terminal
+    for i in range(4):
+        y0 = -44 + i * 12
+        w_line = 38 if (i + (1 if pulse else 0)) % 2 == 0 else 24
+        ctx.new_path()
+        ctx.move_to(16 - i * 2, y0)
+        ctx.line_to(16 - i * 2 + w_line, y0 - 4)
+        holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=1.8, glow_alpha=0.9)
+
+    # Floating translucent holographic keyboard deck
+    ctx.new_path()
+    ctx.move_to(-52, 16)
+    ctx.line_to(56, 10)
+    ctx.line_to(62, 26)
+    ctx.line_to(-46, 32)
+    ctx.close_path()
+    holo_fill_and_glow(ctx, primary=H_CYAN, secondary=H_BLUE, core=H_ICE, glass_alpha=0.36, lw=2.2, with_mesh=False, with_scanlines=False)
+    ctx.restore()
+
+
+def draw_holo_visor(ctx, cx, cy, color=H_GREEN):
+    """Sleek glowing HoloHUD cyber-visor across eyes."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    draw_rounded_rect_path(ctx, -40, -13, 78, 24, 10)
+    ctx.set_source_rgba(*rgba(color, 0.24))
+    ctx.fill_preserve()
+    holo_stroke(ctx, primary=color, core=H_ICE, width=2.4, glow_alpha=0.92)
+    ctx.restore()
+
+
+def draw_holo_mug(ctx, cx, cy, rot=0.0):
+    """Glowing golden #FFB000 HoloHUD energy coffee mug."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rot)
+    ctx.new_path()
+    ctx.arc(22, 0, 12, -math.pi * 0.45, math.pi * 0.45)
+    holo_stroke(ctx, primary=H_GOLD, core=H_GOLD_ICE, width=2.6)
+    draw_rounded_rect_path(ctx, -22, -22, 44, 48, 9)
+    holo_fill_and_glow(ctx, primary=H_GOLD, secondary=H_GOLD, core=H_GOLD_ICE, glass_alpha=0.40, lw=2.6, with_mesh=False, with_scanlines=True)
+    # Glowing 100% energy bar icon on mug
+    draw_rounded_rect_path(ctx, -12, -4, 24, 10, 3)
+    holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=1.8)
+    ctx.restore()
+
+
+def draw_holo_thruster(ctx, cx, cy, rot=0.0, big_flame=False):
+    """Sleek HoloHUD twin plasma booster pack with cyan/emerald thruster cone."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rot)
+    fl = 88 if big_flame else 58
+    fw = 28 if big_flame else 20
+    # Outer cyan plasma exhaust cone
+    ctx.new_path()
+    ctx.move_to(-18, 42)
+    ctx.curve_to(-fw, 42 + fl * 0.55, -8, 42 + fl, 0, 42 + fl + 12)
+    ctx.curve_to(10, 42 + fl, fw, 42 + fl * 0.55, 18, 42)
+    ctx.close_path()
+    ctx.set_source_rgba(*rgba(H_CYAN, 0.36))
+    ctx.fill_preserve()
+    holo_stroke(ctx, primary=H_GREEN if big_flame else H_CYAN, core=H_ICE, width=2.4)
+
+    # Thruster housing
+    draw_rounded_rect_path(ctx, -24, -40, 48, 74, 20)
+    holo_fill_and_glow(ctx, primary=H_CYAN, secondary=H_VIOLET, core=H_ICE, glass_alpha=0.44, lw=2.8, with_mesh=True, with_scanlines=True)
+    ctx.restore()
+
+
 # ============================================================================
-# 22 VOLUMETRIC HOLOHUD HOLOGRAM POSES
+# 38 VOLUMETRIC HOLOHUD HOLOGRAM POSES (22 BASE + 16 FUN EXTRA SCENES)
 # ============================================================================
 
 def render_pose(name: str, out_path: Path):
@@ -929,6 +1012,218 @@ def render_pose(name: str, out_path: Path):
         draw_hud_spark(ctx, bx + 136, by - 112, 13, H_GREEN)
         draw_hud_spark(ctx, bx - 134, by - 104, 11, H_CYAN)
 
+    elif name in ("hacker_1", "hacker_2"):
+        is_alt = (name == "hacker_2")
+        bx, by = 204, 300
+        draw_emitter_pad(ctx, bx + 42, BASELINE_Y + 2, rx=142)
+        draw_holo_tail(ctx, bx - 68, by + 84, "curly")
+        draw_holo_ear(ctx, bx + 52, by - 118, 46, 50, rot=0.35, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 28, by + 88, bx + 32, BASELINE_Y - 16, 0.0, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 28, by + 90, bx - 28, BASELINE_Y - 14, 0.0)
+
+        draw_holo_body(ctx, bx, by, bw=158, bh=226, tilt=0.07)
+        draw_holo_ear(ctx, bx - 60, by - 114, 54, 58, rot=-0.30)
+        draw_holo_arm(ctx, bx + 52, by + 18, bx + 124, by + (64 if not is_alt else 46), 18, is_far=True)
+
+        draw_holo_eyes(ctx, bx + 24, by - 54, mode="open", pupil_dx=8, pupil_dy=4, brow_mode="happy")
+        draw_holo_visor(ctx, bx + 24, by - 54, color=H_GREEN)
+        draw_holo_snout_and_mouth(ctx, bx + 32, by - 8, mouth_mode="grin" if not is_alt else "tongue_out")
+
+        draw_holo_terminal(ctx, bx + 144, by + 68, pulse=is_alt)
+        draw_holo_arm(ctx, bx - 44, by + 22, bx + 98, by + (50 if not is_alt else 70), 19)
+
+    elif name in ("chase_1", "chase_2"):
+        is_hop = (name == "chase_2")
+        bx, by = 248, 266 if is_hop else 284
+        tilt = 0.14 if not is_hop else 0.08
+
+        draw_emitter_pad(ctx, bx, BASELINE_Y + 2, rx=104, dim=is_hop)
+        draw_holo_tail(ctx, bx - 70, by + 84, "walk_high")
+        draw_holo_ear(ctx, bx + 56, by - 120, 46, 50, rot=0.45, is_far=True)
+        draw_holo_arm(ctx, bx + 48, by - 4, bx + 126, by - (112 if is_hop else 86), 18, is_far=True)
+
+        if not is_hop:
+            draw_holo_leg_and_foot(ctx, bx + 26, by + 88, bx + 62, BASELINE_Y - 22, -0.28, is_far=True)
+            draw_holo_leg_and_foot(ctx, bx - 26, by + 90, bx - 58, BASELINE_Y - 26, 0.36)
+        else:
+            draw_holo_leg_and_foot(ctx, bx + 26, by + 86, bx + 64, by + 148, -0.35, is_far=True)
+            draw_holo_leg_and_foot(ctx, bx - 26, by + 88, bx - 64, by + 154, 0.44)
+
+        draw_holo_body(ctx, bx, by, bw=154, bh=222, tilt=tilt, squash_x=0.97, squash_y=1.04)
+        draw_holo_ear(ctx, bx - 66, by - 114, 54, 58, rot=-0.42)
+        draw_holo_arm(ctx, bx - 44, by + 6, bx + 84, by - (98 if is_hop else 62), 20)
+
+        draw_holo_eyes(ctx, bx + 24, by - 54, mode="open", pupil_dx=8, pupil_dy=-9, brow_mode="high_curious")
+        draw_holo_snout_and_mouth(ctx, bx + 34, by - 8, mouth_mode="big_laugh")
+
+    elif name in ("knock_1", "knock_2"):
+        is_wave = (name == "knock_2")
+        bx, by = 248, 294
+
+        draw_emitter_pad(ctx, bx, BASELINE_Y + 2)
+        draw_holo_tail(ctx, bx - 68, by + 90, "curly")
+        draw_holo_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.32, is_far=True)
+        draw_holo_arm(ctx, bx + 56, by + 18, bx + 98, by + 56, 18, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0)
+
+        draw_holo_body(ctx, bx, by, bw=162, bh=230, tilt=(0.04 if not is_wave else -0.05))
+        draw_holo_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.30)
+
+        if not is_wave:
+            draw_holo_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=2, pupil_dy=0, brow_mode="high_curious")
+            draw_holo_snout_and_mouth(ctx, bx + 26, by - 10, mouth_mode="tiny_o")
+            draw_holo_arm(ctx, bx - 48, by + 20, bx + 62, by + 20, 21)
+            # Glowing emerald HUD touch-ripple right on the glass!
+            for r in (22, 36):
+                draw_oval_path(ctx, bx + 66, by + 20, r, r)
+                holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=1.8, glow_alpha=0.8)
+        else:
+            draw_holo_eyes(ctx, bx + 20, by - 56, mode="happy_closed", brow_mode="happy")
+            draw_holo_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="big_laugh")
+            draw_holo_arm(ctx, bx - 48, by + 10, bx - 122, by - 96, 20)
+            ctx.new_path()
+            ctx.arc(bx - 124, by - 98, 28, math.pi * 0.95, math.pi * 1.48)
+            holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=2.4)
+
+    elif name == "roll_1":
+        # Glowing HoloHUD energy sphere centered cleanly for 360° QML spin!
+        cx, cy = 256, 300
+        # Spinning outer HUD gyro rings
+        ctx.save()
+        ctx.set_dash([16, 10])
+        draw_oval_path(ctx, cx, cy, 126, 126)
+        holo_stroke(ctx, primary=H_GREEN, core=H_ICE, width=2.0, glow_alpha=0.82)
+        ctx.restore()
+
+        draw_oval_path(ctx, cx, cy, 106, 102)
+        holo_fill_and_glow(ctx, glass_alpha=0.44, lw=3.6, with_mesh=True, with_scanlines=True)
+
+        draw_holo_ear(ctx, cx - 56, cy - 72, 42, 44, rot=-0.55, folded=True)
+        draw_holo_ear(ctx, cx + 44, cy - 78, 38, 40, rot=0.55, is_far=True, folded=True)
+        draw_holo_eyes(ctx, cx + 12, cy - 16, mode="yawn_squeeze", brow_mode="happy", eye_scale=0.86)
+        draw_holo_snout_and_mouth(ctx, cx + 24, cy + 20, mouth_mode="tiny_o", snout_scale=0.88)
+
+    elif name == "roll_2":
+        bx, by = 248, 298
+        draw_emitter_pad(ctx, bx, BASELINE_Y + 2)
+        draw_holo_tail(ctx, bx - 68, by + 88, "curly")
+        draw_holo_ear(ctx, bx + 56, by - 114, 46, 50, rot=0.52, is_far=True, folded=True)
+        draw_holo_arm(ctx, bx + 54, by + 20, bx + 104, by + 44, 18, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 34, by + 90, bx + 44, BASELINE_Y - 16, 0.14, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 32, by + 92, bx - 38, BASELINE_Y - 14, -0.14)
+
+        draw_holo_body(ctx, bx, by, bw=162, bh=226, tilt=0.07)
+        draw_holo_ear(ctx, bx - 64, by - 110, 54, 58, rot=-0.52, folded=True)
+        draw_holo_arm(ctx, bx - 50, by + 16, bx - 74, by - 78, 19)
+
+        draw_holo_eyes(ctx, bx + 20, by - 52, mode="dizzy", brow_mode="high_curious")
+        draw_holo_snout_and_mouth(ctx, bx + 28, by - 6, mouth_mode="grin")
+
+    elif name in ("bubbles_1", "bubbles_2"):
+        is_watch = (name == "bubbles_2")
+        bx, by = 228, 294
+
+        draw_emitter_pad(ctx, bx + 10, BASELINE_Y + 2)
+        draw_holo_tail(ctx, bx - 68, by + 90, "curly")
+        draw_holo_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.35, is_far=True)
+        draw_holo_arm(ctx, bx + 54, by + 20, bx + 94, by + 56, 18, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0)
+
+        draw_holo_body(ctx, bx, by, bw=162, bh=230, tilt=(-0.05 if is_watch else 0.03))
+        draw_holo_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.32)
+
+        wx, wy = (bx + 104, by + 18) if is_watch else (bx + 114, by - 10)
+        draw_holo_arm(ctx, bx - 44, by + 22, wx - 22, wy + 28, 19)
+        ctx.new_path()
+        ctx.move_to(wx - 22, wy + 28)
+        ctx.line_to(wx + 6, wy - 8)
+        holo_stroke(ctx, primary=H_VIOLET, core=H_ICE, width=2.8)
+        draw_oval_path(ctx, wx + 14, wy - 20, 14, 18, rot=0.25)
+        ctx.set_source_rgba(*rgba(H_CYAN, 0.28))
+        ctx.fill_preserve()
+        holo_stroke(ctx, primary=H_CYAN, core=H_ICE, width=2.4)
+
+        if not is_watch:
+            draw_holo_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=8, pupil_dy=1, brow_mode="happy")
+            draw_holo_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="tiny_o", cheek_puff=0.72)
+        else:
+            draw_holo_eyes(ctx, bx + 20, by - 58, mode="open", pupil_dx=6, pupil_dy=-9, brow_mode="high_curious")
+            draw_holo_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="grin")
+
+    elif name in ("coffee_1", "coffee_2"):
+        is_buzz = (name == "coffee_2")
+        bx, by = 236, 294
+
+        draw_emitter_pad(ctx, bx + 8, BASELINE_Y + 2)
+        draw_holo_tail(ctx, bx - 68, by + 90, "up" if is_buzz else "curly")
+        draw_holo_ear(ctx, bx + 54, by - 118, 46, 50, rot=(0.24 if is_buzz else 0.36), is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0)
+
+        draw_holo_body(ctx, bx, by, bw=162, bh=230, squash_x=(0.98 if is_buzz else 1.0), squash_y=(1.03 if is_buzz else 1.0))
+        draw_holo_ear(ctx, bx - 62, by - 114, 54, 58, rot=(-0.22 if is_buzz else -0.34))
+
+        if not is_buzz:
+            draw_holo_arm(ctx, bx + 56, by + 20, bx + 98, by + 32, 18, is_far=True)
+            draw_holo_eyes(ctx, bx + 20, by - 56, mode="happy_closed", brow_mode="relaxed")
+            draw_holo_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="sleep_smile")
+            draw_holo_mug(ctx, bx + 78, by + 30, rot=-0.08)
+            draw_holo_arm(ctx, bx - 44, by + 24, bx + 56, by + 38, 19)
+        else:
+            draw_holo_arm(ctx, bx + 56, by + 16, bx + 114, by - 22, 18, is_far=True)
+            draw_holo_mug(ctx, bx + 124, by - 36, rot=0.18)
+            draw_holo_eyes(ctx, bx + 20, by - 56, mode="wide", pupil_dx=4, pupil_dy=0, brow_mode="shock", eye_scale=1.08)
+            draw_holo_snout_and_mouth(ctx, bx + 28, by - 6, mouth_mode="big_laugh")
+            draw_holo_arm(ctx, bx - 48, by + 14, bx - 106, by - 44, 19)
+            draw_hud_spark(ctx, bx - 118, by - 88, 14, H_GREEN)
+            draw_hud_spark(ctx, bx + 102, by - 112, 12, H_GOLD)
+
+    elif name in ("jetpack_1", "jetpack_2"):
+        big_flame = (name == "jetpack_2")
+        bx, by = 264, 266
+        draw_emitter_pad(ctx, bx - 10, BASELINE_Y + 4, rx=86, dim=True)
+
+        ctx.save()
+        ctx.translate(bx, by)
+        ctx.rotate(0.62)
+
+        draw_holo_thruster(ctx, -84, 16, rot=0.18, big_flame=big_flame)
+        draw_holo_tail(ctx, -64, 96, "walk_low")
+        draw_holo_ear(ctx, 50, -116, 44, 48, rot=0.38, is_far=True)
+        draw_holo_arm(ctx, 48, -14, 116, -98, 18, is_far=True)
+        draw_holo_leg_and_foot(ctx, 22, 92, 14, 154, 0.65, is_far=True)
+        draw_holo_leg_and_foot(ctx, -24, 92, -36, 156, 0.72)
+
+        draw_holo_body(ctx, 0, 0, bw=152, bh=220)
+        draw_holo_ear(ctx, -58, -112, 52, 56, rot=-0.42)
+        draw_holo_arm(ctx, -40, -10, 62, -106, 20)
+
+        draw_holo_eyes(ctx, 20, -54, mode="open", pupil_dx=6, pupil_dy=-4, brow_mode="high_curious")
+        draw_holo_visor(ctx, 18, -54, color=H_CYAN)
+        draw_holo_snout_and_mouth(ctx, 28, -8, mouth_mode="big_laugh")
+        ctx.restore()
+
+    elif name in ("juggle_1", "juggle_2"):
+        is_alt = (name == "juggle_2")
+        bx, by = 248, 294
+
+        draw_emitter_pad(ctx, bx, BASELINE_Y + 2)
+        draw_holo_tail(ctx, bx - 68, by + 90, "curly")
+        draw_holo_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.34, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, is_far=True)
+        draw_holo_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0)
+
+        draw_holo_arm(ctx, bx + 54, by + 12, bx + 114, by + (-44 if not is_alt else 24), 18, is_far=True)
+
+        draw_holo_body(ctx, bx, by, bw=160, bh=228, tilt=(-0.04 if not is_alt else 0.04))
+        draw_holo_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.32)
+        draw_holo_arm(ctx, bx - 50, by + 14, bx - 112, by + (24 if not is_alt else -44), 20)
+
+        draw_holo_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=(4 if not is_alt else -3), pupil_dy=-9, brow_mode="high_curious")
+        draw_holo_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="grin")
+
     elif name == "startle":
         # HUD ALERT MODE — Crimson #FF3366 glitch flash + targeting reticle!
         bx, by = 250, 250
@@ -965,6 +1260,14 @@ ALL_SPRITES = [
     "yawn", "sleep_1", "sleep_2",
     "dance_1", "dance_2",
     "jump_1", "jump_2",
+    "hacker_1", "hacker_2",
+    "chase_1", "chase_2",
+    "knock_1", "knock_2",
+    "roll_1", "roll_2",
+    "bubbles_1", "bubbles_2",
+    "coffee_1", "coffee_2",
+    "jetpack_1", "jetpack_2",
+    "juggle_1", "juggle_2",
     "startle",
 ]
 

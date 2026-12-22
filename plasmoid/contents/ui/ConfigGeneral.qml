@@ -16,12 +16,21 @@ KCM.SimpleKCM {
     property alias cfg_enableDanceScene: danceCheck.checked
     property alias cfg_enableJumpScene: jumpCheck.checked
     property alias cfg_enableTeleportScene: teleportCheck.checked
+    property alias cfg_enableHackerScene: hackerCheck.checked
+    property alias cfg_enableChaseScene: chaseCheck.checked
+    property alias cfg_enableKnockScene: knockCheck.checked
+    property alias cfg_enableRollScene: rollCheck.checked
+    property alias cfg_enableBubblesScene: bubblesCheck.checked
+    property alias cfg_enableCoffeeScene: coffeeCheck.checked
+    property alias cfg_enableJetpackScene: jetpackCheck.checked
+    property alias cfg_enableJuggleScene: juggleCheck.checked
     property alias cfg_enableStartleExit: startleCheck.checked
     property alias cfg_previewMode: previewSwitch.checked
     property string cfg_testSceneRequest: ""
     property int cfg_testSceneNonce: 0
 
     property string previewSpriteName: "idle_open"
+    readonly property bool styleSupportsExtraScenes: cfg_mouseStyle === "holo" || cfg_mouseStyle === "bluey"
 
     readonly property var stylePresets: [
         { id: "holo",      label: i18n("Hologramm-Maus (HoloHUD-Design – Standard)") },
@@ -50,6 +59,14 @@ KCM.SimpleKCM {
         case "dance": return "dance_1"
         case "jump": return "jump_2"
         case "teleport": return "listen_1"
+        case "hacker": return "hacker_1"
+        case "chase": return "chase_2"
+        case "knock": return "knock_2"
+        case "roll": return "roll_2"
+        case "bubbles": return "bubbles_1"
+        case "coffee": return "coffee_2"
+        case "jetpack": return "jetpack_2"
+        case "juggle": return "juggle_1"
         case "startle": return "startle"
         default: return "idle_open"
         }
@@ -177,6 +194,68 @@ KCM.SimpleKCM {
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Extra-Szenen (nur HoloHUD & Bluey)")
+        }
+
+        QQC2.Label {
+            visible: !configPage.styleSupportsExtraScenes
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            opacity: 0.72
+            text: i18n("Die folgenden Extra-Szenen sind exklusiv für die HoloHUD-Hologramm-Maus und die Bluey-Cartoon-Maus verfügbar (die Bilderbuch-Maus bleibt klassisch ruhig).")
+        }
+
+        QQC2.CheckBox {
+            id: hackerCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Hacker-Maus (tippt hektisch am Mini-Laptop / Holo-Terminal)")
+        }
+
+        QQC2.CheckBox {
+            id: chaseCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Jagen (verfolgt einen Schmetterling bzw. eine Holo-Drohne)")
+        }
+
+        QQC2.CheckBox {
+            id: knockCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Ans Glas klopfen & winken (klopft von innen an den Bildschirm)")
+        }
+
+        QQC2.CheckBox {
+            id: rollCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Stolpern & Purzelbaum (360°-Rolle mit Schwindel-Sternchen)")
+        }
+
+        QQC2.CheckBox {
+            id: bubblesCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Seifenblasen pusten (schillernde Blasen / Holo-Energiekugeln)")
+        }
+
+        QQC2.CheckBox {
+            id: coffeeCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Kaffee-Pause (schlürft heißen Kaffee + Koffein-Schub)")
+        }
+
+        QQC2.CheckBox {
+            id: jetpackCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Jetpack-Flug (saust mit Mini-Jetpack / Holo-Booster durch die Luft)")
+        }
+
+        QQC2.CheckBox {
+            id: juggleCheck
+            enabled: configPage.styleSupportsExtraScenes
+            text: i18n("Käse-Jonglage (jongliert 3 Käsewürfel / Holo-Orbs)")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18n("Vorschau- & Testmodus")
         }
 
@@ -202,6 +281,14 @@ KCM.SimpleKCM {
             QQC2.Button { text: i18n("Teleport");   onClicked: configPage.requestSceneTest("teleport") }
             QQC2.Button { text: i18n("Schlafen");   onClicked: configPage.requestSceneTest("sleep") }
             QQC2.Button { text: i18n("Erschrecken"); onClicked: configPage.requestSceneTest("startle") }
+            QQC2.Button { text: i18n("Hacker");     enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("hacker") }
+            QQC2.Button { text: i18n("Jagen");      enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("chase") }
+            QQC2.Button { text: i18n("Klopfen");    enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("knock") }
+            QQC2.Button { text: i18n("Purzelbaum"); enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("roll") }
+            QQC2.Button { text: i18n("Blasen");     enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("bubbles") }
+            QQC2.Button { text: i18n("Kaffee");     enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("coffee") }
+            QQC2.Button { text: i18n("Jetpack");    enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("jetpack") }
+            QQC2.Button { text: i18n("Jonglieren"); enabled: configPage.styleSupportsExtraScenes; onClicked: configPage.requestSceneTest("juggle") }
         }
 
         QQC2.Label {

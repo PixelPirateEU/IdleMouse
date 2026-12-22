@@ -7,8 +7,11 @@ Item {
     property real stageWidth: 640
     property real stageHeight: 240
     property real configuredMouseSize: 180
+    property string mouseStyle: "holo"
     property bool shouldShow: false
     property int idleElapsedSeconds: 0
+
+    readonly property bool supportsFunExtraScenes: mouseStyle === "holo" || mouseStyle === "bluey"
 
     // Scene toggles from configuration
     property bool enableCheese: true
@@ -19,6 +22,16 @@ Item {
     property bool enableTeleport: true
     property bool enableStartleExit: true
 
+    // Fun extra scene toggles (HoloHUD & Bluey only)
+    property bool enableHacker: true
+    property bool enableChase: true
+    property bool enableKnock: true
+    property bool enableRoll: true
+    property bool enableBubbles: true
+    property bool enableCoffee: true
+    property bool enableJetpack: true
+    property bool enableJuggle: true
+
     // Outputs for MouseActor & ParticleOverlay
     readonly property real effectiveMouseSize: Math.max(72, Math.min(configuredMouseSize, stageHeight * 0.94, stageWidth * 0.92))
     readonly property real minX: 4
@@ -28,6 +41,11 @@ Item {
     property real actorX: (minX + maxX) / 2
     property real actorOpacity: 0.0
     property real hopOffset: 0.0
+    property real rollAngle: 0.0
+    property real coffeeJitterX: 0.0
+    property real chaseTargetX: 200.0
+    property real chaseTargetY: 40.0
+    property int knockPulse: 0
     property real teleportScaleX: 1.0
     property real teleportScaleY: 1.0
     property real teleportOpacity: 1.0
@@ -48,6 +66,7 @@ Item {
     property real _jumpPeakHeight: 62.0
     property real _teleportTargetX: 0.0
     property int _teleportsLeft: 0
+    property int _subPhase: 0
 
     function randomRange(minVal, maxVal) {
         return minVal + Math.random() * (maxVal - minVal)
@@ -68,13 +87,21 @@ Item {
         jumpPauseTimer.stop()
         teleportAnim.stop()
         teleportNextTimer.stop()
+        rollAnim.stop()
+        jetpackAnim.stop()
+        chaseStepAnim.stop()
+        coffeeJitterAnim.stop()
+        subPhaseTimer.stop()
         scurryAnim.stop()
         fadeAnim.stop()
         startleTimer.stop()
         hopAnim.stop()
         _choreoStepsLeft = 0
         _teleportsLeft = 0
+        _subPhase = 0
         hopOffset = 0
+        rollAngle = 0
+        coffeeJitterX = 0
         teleportScaleX = 1.0
         teleportScaleY = 1.0
         teleportOpacity = 1.0
@@ -237,6 +264,16 @@ Item {
         if (enableTeleport) {
             candidates.push({ name: "teleport", weight: 22 })
         }
+        if (supportsFunExtraScenes) {
+            if (enableHacker)  candidates.push({ name: "hacker",  weight: 18 })
+            if (enableChase)   candidates.push({ name: "chase",   weight: 18 })
+            if (enableKnock)   candidates.push({ name: "knock",   weight: 16 })
+            if (enableRoll)    candidates.push({ name: "roll",    weight: 16 })
+            if (enableBubbles) candidates.push({ name: "bubbles", weight: 16 })
+            if (enableCoffee)  candidates.push({ name: "coffee",  weight: 16 })
+            if (enableJetpack) candidates.push({ name: "jetpack", weight: 18 })
+            if (enableJuggle)  candidates.push({ name: "juggle",  weight: 16 })
+        }
         if (enableSleep && idleElapsedSeconds >= 120) {
             candidates.push({ name: "sleep", weight: 14 })
         }
@@ -366,6 +403,52 @@ Item {
             return
         }
 
+        // Extra fun scenes (exclusive to HoloHUD & Bluey styles)
+        if (supportsFunExtraScenes) {
+            if (sceneName === "hacker") {
+                currentScene = "hacker"
+                currentSprite = "hacker_1"
+                frameTimer.interval = 180
+                frameTimer.restart()
+                sceneTimer.interval = Math.round(randomRange(4400, 6200))
+                sceneTimer.restart()
+                return
+            }
+            if (sceneName === "chase") {
+                startChaseRoutine()
+                return
+            }
+            if (sceneName === "knock") {
+                startKnockRoutine()
+                return
+            }
+            if (sceneName === "roll") {
+                startRollRoutine()
+                return
+            }
+            if (sceneName === "bubbles") {
+                startBubblesRoutine()
+                return
+            }
+            if (sceneName === "coffee") {
+                startCoffeeRoutine()
+                return
+            }
+            if (sceneName === "jetpack") {
+                startJetpackRoutine()
+                return
+            }
+            if (sceneName === "juggle") {
+                currentScene = "juggle"
+                currentSprite = "juggle_1"
+                frameTimer.interval = 280
+                frameTimer.restart()
+                sceneTimer.interval = Math.round(randomRange(4400, 6200))
+                sceneTimer.restart()
+                return
+            }
+        }
+
         if (sceneName === "startle") {
             // Preview startle without permanently hiding when in preview mode
             currentScene = "startle"
@@ -390,12 +473,138 @@ Item {
         jumpPauseTimer.stop()
         teleportAnim.stop()
         teleportNextTimer.stop()
+        rollAnim.stop()
+        jetpackAnim.stop()
+        chaseStepAnim.stop()
+        coffeeJitterAnim.stop()
+        subPhaseTimer.stop()
         _choreoStepsLeft = 0
         _teleportsLeft = 0
+        _subPhase = 0
         hopOffset = 0
+        rollAngle = 0
+        coffeeJitterX = 0
         teleportScaleX = 1.0
         teleportScaleY = 1.0
         teleportOpacity = 1.0
+    }
+
+    // --- 8 Fun Extra Scene Routines (HoloHUD & Bluey) ---
+
+    function startChaseRoutine() {
+        currentScene = "chase"
+        currentSprite = "chase_1"
+        frameTimer.interval = 210
+        frameTimer.restart()
+        _choreoDirRight = (maxX - actorX) >= (actorX - minX)
+        facingRight = _choreoDirRight
+        _choreoStepsLeft = Math.floor(randomRange(3, 5))
+        chaseTargetX = actorX + effectiveMouseSize * (facingRight ? 0.95 : -0.05)
+        chaseTargetY = Math.max(22, actorY + effectiveMouseSize * 0.12)
+        runNextChaseStep()
+    }
+
+    function runNextChaseStep() {
+        if (_lifecycle !== "active" || currentScene !== "chase") {
+            return
+        }
+        if (_choreoStepsLeft <= 0) {
+            hopOffset = 0
+            enterIdleSit(2000, 4000)
+            return
+        }
+        _choreoStepsLeft -= 1
+
+        const span = maxX - minX
+        const step = span >= 50 ? Math.min(span * 0.58, randomRange(110, 210)) : 0
+        let target = actorX
+        if (step > 0) {
+            if (_choreoDirRight && actorX + step > maxX) _choreoDirRight = false
+            else if (!_choreoDirRight && actorX - step < minX) _choreoDirRight = true
+            target = clampX(_choreoDirRight ? (actorX + step) : (actorX - step))
+            facingRight = target >= actorX
+        } else {
+            facingRight = !facingRight
+        }
+
+        chaseActorXAnim.to = target
+        chaseTargetXAnim.to = Math.max(24, Math.min(stageWidth - 24, target + effectiveMouseSize * (facingRight ? 0.85 : 0.15)))
+        chaseTargetYAnim.to = Math.max(18, actorY + randomRange(4, effectiveMouseSize * 0.24))
+        chaseStepAnim.restart()
+    }
+
+    function startKnockRoutine() {
+        currentScene = "knock"
+        currentSprite = "knock_1"
+        _subPhase = 0
+        knockPulse += 1
+        subPhaseTimer.interval = 520
+        subPhaseTimer.restart()
+    }
+
+    function startRollRoutine() {
+        currentScene = "roll"
+        currentSprite = "roll_1"
+        rollAngle = 0
+        const span = maxX - minX
+        _choreoDirRight = (maxX - actorX) >= (actorX - minX)
+        facingRight = _choreoDirRight
+        const dist = span >= 40 ? Math.min(span * 0.65, randomRange(140, 240)) : 0
+        const target = clampX(_choreoDirRight ? (actorX + dist) : (actorX - dist))
+        rollMoveX.to = target
+        rollSpinAnim.from = 0
+        rollSpinAnim.to = _choreoDirRight ? 360 : -360
+        rollAnim.restart()
+    }
+
+    function startBubblesRoutine() {
+        currentScene = "bubbles"
+        currentSprite = "bubbles_1"
+        _subPhase = 0
+        subPhaseTimer.interval = 1400
+        subPhaseTimer.restart()
+    }
+
+    function startCoffeeRoutine() {
+        currentScene = "coffee"
+        currentSprite = "coffee_1"
+        _subPhase = 0
+        subPhaseTimer.interval = 2500
+        subPhaseTimer.restart()
+    }
+
+    function startJetpackRoutine() {
+        currentScene = "jetpack"
+        currentSprite = "jetpack_1"
+        frameTimer.interval = 110
+        frameTimer.restart()
+
+        const span = maxX - minX
+        _choreoDirRight = (maxX - actorX) >= (actorX - minX)
+        facingRight = _choreoDirRight
+        const target = span >= 40
+            ? (_choreoDirRight ? maxX - 8 : minX + 8)
+            : actorX
+        const dist = Math.abs(target - actorX)
+        const dur = Math.max(1100, Math.round((dist / 220.0) * 1000))
+
+        jetpackMoveX.to = target
+        jetpackMoveX.duration = dur
+        jetpackRise.to = -Math.max(48, Math.min(86, stageHeight * 0.36))
+        jetpackRise.duration = Math.round(dur * 0.35)
+        jetpackCruise.duration = Math.round(dur * 0.30)
+        jetpackLand.duration = Math.round(dur * 0.35)
+        jetpackAnim.restart()
+    }
+
+    function triggerRandomExtraScene() {
+        if (!supportsFunExtraScenes) {
+            triggerTestScene("dance")
+            return
+        }
+        const pool = ["hacker", "chase", "knock", "roll", "bubbles", "coffee", "jetpack", "juggle"]
+        const pick = pool[Math.floor(Math.random() * pool.length)]
+        triggerTestScene(pick)
     }
 
     // --- Sci-Fi / Magical Teleport routine across the screen ---
@@ -648,6 +857,18 @@ Item {
             case "dance":
                 controller.currentSprite = (controller._frameIndex % 2 === 0) ? "dance_1" : "dance_2"
                 break
+            case "hacker":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "hacker_1" : "hacker_2"
+                break
+            case "chase":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "chase_1" : "chase_2"
+                break
+            case "jetpack":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "jetpack_1" : "jetpack_2"
+                break
+            case "juggle":
+                controller.currentSprite = (controller._frameIndex % 2 === 0) ? "juggle_1" : "juggle_2"
+                break
             }
         }
     }
@@ -865,6 +1086,147 @@ Item {
         onTriggered: {
             if (controller._lifecycle === "active") {
                 controller.runNextTeleportJump()
+            }
+        }
+    }
+
+    // --- Animations for the 8 Extra Fun Scenes ---
+
+    ParallelAnimation {
+        id: rollAnim
+        NumberAnimation {
+            id: rollMoveX
+            target: controller
+            property: "actorX"
+            duration: 920
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            id: rollSpinAnim
+            target: controller
+            property: "rollAngle"
+            from: 0
+            to: 360
+            duration: 920
+            easing.type: Easing.InOutQuad
+        }
+        SequentialAnimation {
+            NumberAnimation { target: controller; property: "hopOffset"; from: 0; to: -22; duration: 240; easing.type: Easing.OutQuad }
+            NumberAnimation { target: controller; property: "hopOffset"; to: 0; duration: 680; easing.type: Easing.OutBounce }
+        }
+        onFinished: {
+            if (controller._lifecycle !== "active") return
+            controller.rollAngle = 0
+            controller.hopOffset = 0
+            controller.currentScene = "roll_dizzy"
+            controller.currentSprite = "roll_2"
+            sceneTimer.interval = 2200
+            sceneTimer.restart()
+        }
+    }
+
+    ParallelAnimation {
+        id: jetpackAnim
+        NumberAnimation {
+            id: jetpackMoveX
+            target: controller
+            property: "actorX"
+            duration: 1400
+            easing.type: Easing.InOutSine
+        }
+        SequentialAnimation {
+            NumberAnimation { id: jetpackRise; target: controller; property: "hopOffset"; from: 0; to: -76; duration: 480; easing.type: Easing.OutQuad }
+            PauseAnimation { id: jetpackCruise; duration: 420 }
+            NumberAnimation { id: jetpackLand; target: controller; property: "hopOffset"; to: 0; duration: 500; easing.type: Easing.InOutQuad }
+        }
+        onFinished: {
+            frameTimer.stop()
+            controller.hopOffset = 0
+            if (controller._lifecycle === "active") {
+                controller.enterIdleSit(2000, 4000)
+            }
+        }
+    }
+
+    ParallelAnimation {
+        id: chaseStepAnim
+        NumberAnimation {
+            id: chaseActorXAnim
+            target: controller
+            property: "actorX"
+            duration: 720
+            easing.type: Easing.InOutSine
+        }
+        NumberAnimation {
+            id: chaseTargetXAnim
+            target: controller
+            property: "chaseTargetX"
+            duration: 680
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            id: chaseTargetYAnim
+            target: controller
+            property: "chaseTargetY"
+            duration: 680
+            easing.type: Easing.InOutSine
+        }
+        SequentialAnimation {
+            NumberAnimation { target: controller; property: "hopOffset"; from: 0; to: -32; duration: 340; easing.type: Easing.OutQuad }
+            NumberAnimation { target: controller; property: "hopOffset"; to: 0; duration: 380; easing.type: Easing.InQuad }
+        }
+        onFinished: {
+            if (controller._lifecycle === "active" && controller.currentScene === "chase") {
+                controller.runNextChaseStep()
+            }
+        }
+    }
+
+    SequentialAnimation {
+        id: coffeeJitterAnim
+        loops: Animation.Infinite
+        NumberAnimation { target: controller; property: "coffeeJitterX"; to: 3.5; duration: 45 }
+        NumberAnimation { target: controller; property: "coffeeJitterX"; to: -3.5; duration: 45 }
+    }
+
+    Timer {
+        id: subPhaseTimer
+        repeat: false
+        onTriggered: {
+            if (controller._lifecycle !== "active") return
+
+            if (controller.currentScene === "knock") {
+                controller._subPhase += 1
+                if (controller._subPhase === 1) {
+                    // Second friendly tap on the screen glass
+                    controller.knockPulse += 1
+                    subPhaseTimer.interval = 560
+                    subPhaseTimer.restart()
+                } else {
+                    // Big cheerful wave!
+                    controller.currentSprite = "knock_2"
+                    sceneTimer.interval = 2300
+                    sceneTimer.restart()
+                }
+            } else if (controller.currentScene === "bubbles") {
+                controller._subPhase += 1
+                if (controller._subPhase === 1) {
+                    controller.currentScene = "bubbles_watch"
+                    controller.currentSprite = "bubbles_2"
+                    sceneTimer.interval = 2600
+                    sceneTimer.restart()
+                }
+            } else if (controller.currentScene === "coffee") {
+                // Transition from cozy sipping into hilarious wide-eyed caffeine buzz!
+                controller.currentScene = "coffee_buzz"
+                controller.currentSprite = "coffee_2"
+                coffeeJitterAnim.restart()
+                subPhaseTimer.interval = 1750
+                subPhaseTimer.restart()
+            } else if (controller.currentScene === "coffee_buzz") {
+                coffeeJitterAnim.stop()
+                controller.coffeeJitterX = 0
+                controller.enterIdleSit(2000, 4000)
             }
         }
     }

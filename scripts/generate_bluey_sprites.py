@@ -36,6 +36,10 @@ C_CHEESE_SIDE = (0.920, 0.665, 0.165, 1.0)  # #EBAA2A warm cheese side
 C_CHEESE_HOLE = (0.830, 0.560, 0.120, 1.0)
 C_BUBBLE = (0.760, 0.925, 1.0, 0.64)        # translucent cartoon sleep/soap bubble
 C_SHOCK = (1.0, 0.84, 0.28, 1.0)            # comic shock accent
+C_MUG = (0.890, 0.340, 0.340, 1.0)          # cozy red coffee mug / jetpack
+C_SILVER = (0.820, 0.860, 0.910, 1.0)       # metallic silver prop accent
+C_FLAME = (1.0, 0.560, 0.160, 1.0)          # warm jetpack flame orange
+C_MINT = (0.480, 0.880, 0.720, 1.0)         # cheerful laptop/screen mint
 
 
 def set_rgba(ctx, c):
@@ -198,8 +202,8 @@ def draw_bluey_eyes(ctx, cx, cy, mode="open", pupil_dx=4.0, pupil_dy=0.0,
     e_left = (-20, 0, 21, 27)
     e_right = (18, -2, 18, 25)
 
-    if mode in ("open", "wide", "side", "squint_focus"):
-        for (ex, ey, rx, ry) in (e_right, e_left):
+    if mode in ("open", "wide", "side", "squint_focus", "dizzy"):
+        for idx, (ex, ey, rx, ry) in enumerate((e_right, e_left)):
             if mode == "wide":
                 rx *= 1.18
                 ry *= 1.22
@@ -210,8 +214,8 @@ def draw_bluey_eyes(ctx, cx, cy, mode="open", pupil_dx=4.0, pupil_dy=0.0,
 
             prx = 4.4 if mode == "wide" else 8.0
             pry = 5.4 if mode == "wide" else 11.5
-            px = ex + pupil_dx
-            py = ey + pupil_dy
+            px = ex + (pupil_dx if mode != "dizzy" else (6 if idx == 0 else -5))
+            py = ey + (pupil_dy if mode != "dizzy" else (-7 if idx == 0 else 7))
             draw_oval(ctx, px, py, prx, pry)
             set_rgba(ctx, C_OUTLINE)
             ctx.fill()
@@ -533,8 +537,127 @@ def draw_comic_sparkle(ctx, cx, cy, r=10.0, color=C_WHITE):
     ctx.restore()
 
 
+def draw_mini_laptop(ctx, cx, cy, screen_glow=False):
+    """Cute cartoon mini-laptop with a tiny golden cheese emblem."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    # Screen back angled slightly toward the mouse
+    ctx.new_path()
+    ctx.move_to(12, -52)
+    ctx.line_to(78, -62)
+    ctx.line_to(62, 10)
+    ctx.line_to(-2, 14)
+    ctx.close_path()
+    stroke_fill(ctx, C_SILVER, lw=6.0)
+    # Tiny golden cheese triangle logo on laptop lid!
+    ctx.new_path()
+    ctx.move_to(26, -20)
+    ctx.line_to(46, -34)
+    ctx.line_to(50, -14)
+    ctx.close_path()
+    stroke_fill(ctx, C_CHEESE, lw=3.2)
+    # Keyboard base deck
+    ctx.new_path()
+    ctx.move_to(-52, 16)
+    ctx.line_to(58, 10)
+    ctx.line_to(64, 24)
+    ctx.line_to(-46, 30)
+    ctx.close_path()
+    stroke_fill(ctx, C_FUR_DARK, lw=6.0)
+    # Faint mint glow spill above keys
+    if screen_glow:
+        draw_oval(ctx, 2, -2, 26, 12)
+        set_rgba(ctx, (0.45, 0.95, 0.75, 0.35))
+        ctx.fill()
+    ctx.restore()
+
+
+def draw_nerd_glasses(ctx, cx, cy):
+    """Cute rectangular cartoon nerd glasses for the Hacker mouse."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    for (gx, gy, gw, gh) in ((-22, 0, 34, 24), (19, -2, 30, 22)):
+        draw_rounded_rect(ctx, gx - gw / 2, gy - gh / 2, gw, gh, 7)
+        stroke_fill(ctx, (0.65, 0.94, 1.0, 0.32), lw=5.2)
+    # Bridge
+    ctx.new_path()
+    ctx.move_to(-5, -1)
+    ctx.line_to(4, -2)
+    ctx.set_line_width(5.2)
+    set_rgba(ctx, C_OUTLINE)
+    ctx.stroke()
+    ctx.restore()
+
+
+def draw_coffee_mug(ctx, cx, cy, rot=0.0):
+    """Cozy red mini coffee mug with cream stripe."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rot)
+    # Handle
+    ctx.new_path()
+    ctx.arc(24, 0, 13, -math.pi * 0.45, math.pi * 0.45)
+    ctx.set_line_width(11.0)
+    set_rgba(ctx, C_OUTLINE)
+    ctx.stroke_preserve()
+    ctx.set_line_width(5.0)
+    set_rgba(ctx, C_MUG)
+    ctx.stroke()
+    # Cup body
+    draw_rounded_rect(ctx, -24, -24, 48, 52, 10)
+    stroke_fill(ctx, C_MUG, lw=5.8)
+    # Cute cream band + tiny heart
+    draw_rounded_rect(ctx, -21, -6, 42, 16, 4)
+    set_rgba(ctx, C_CREAM)
+    ctx.fill()
+    # Dark coffee rim at top
+    draw_oval(ctx, 0, -21, 19, 6)
+    stroke_fill(ctx, (0.36, 0.21, 0.13, 1.0), lw=4.0)
+    ctx.restore()
+
+
+def draw_jetpack(ctx, cx, cy, rot=0.0, big_flame=False):
+    """Cute red & silver twin-nozzle cartoon jetpack with bright exhaust flames."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rot)
+    # Flame shooting backward/downward from nozzle!
+    fl = 82 if big_flame else 54
+    fw = 28 if big_flame else 20
+    ctx.new_path()
+    ctx.move_to(-18, 42)
+    ctx.curve_to(-fw, 42 + fl * 0.55, -8, 42 + fl, 0, 42 + fl + 10)
+    ctx.curve_to(10, 42 + fl, fw, 42 + fl * 0.55, 18, 42)
+    ctx.close_path()
+    stroke_fill(ctx, C_FLAME, lw=5.0)
+    ctx.new_path()
+    ctx.move_to(-10, 42)
+    ctx.curve_to(-12, 42 + fl * 0.45, 0, 42 + fl * 0.72, 0, 42 + fl * 0.72)
+    ctx.curve_to(0, 42 + fl * 0.72, 12, 42 + fl * 0.45, 10, 42)
+    ctx.close_path()
+    set_rgba(ctx, C_CHEESE)
+    ctx.fill()
+
+    # Nozzle cone
+    ctx.new_path()
+    ctx.move_to(-16, 30)
+    ctx.line_to(16, 30)
+    ctx.line_to(22, 46)
+    ctx.line_to(-22, 46)
+    ctx.close_path()
+    stroke_fill(ctx, C_FUR_DARK, lw=5.2)
+
+    # Twin red & silver canister tank
+    draw_rounded_rect(ctx, -26, -42, 52, 76, 22)
+    stroke_fill(ctx, C_MUG, lw=6.2)
+    draw_rounded_rect(ctx, -23, -12, 46, 18, 5)
+    set_rgba(ctx, C_SILVER)
+    ctx.fill()
+    ctx.restore()
+
+
 # ============================================================================
-# 18 HILARIOUS BLUEY-STYLE POSES (POLISHED & ANATOMICALLY CONNECTED)
+# 38 HILARIOUS BLUEY-STYLE POSES (22 BASE + 16 FUN EXTRA SCENES)
 # ============================================================================
 
 def render_pose(name: str, out_path: Path):
@@ -879,6 +1002,269 @@ def render_pose(name: str, out_path: Path):
         draw_comic_sparkle(ctx, bx + 136, by - 112, 13, C_SHOCK)
         draw_comic_sparkle(ctx, bx - 134, by - 104, 11, C_WHITE)
 
+    elif name in ("hacker_1", "hacker_2"):
+        # Cool nerd-glasses Hacker mouse furiously typing on a mini-laptop!
+        is_alt = (name == "hacker_2")
+        bx, by = 204, 300
+        draw_tail(ctx, bx - 68, by + 84, "curly")
+        draw_ear(ctx, bx + 52, by - 118, 46, 50, rot=0.35, is_far=True)
+        draw_leg_and_foot(ctx, bx + 28, by + 88, bx + 32, BASELINE_Y - 16, 0.0, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 28, by + 90, bx - 28, BASELINE_Y - 14, 0.0, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=160, bh=228, tilt=0.07)
+        draw_ear(ctx, bx - 60, by - 114, 54, 58, rot=-0.30)
+
+        # Far typing arm alternating up/down over laptop keyboard
+        draw_arm(ctx, bx + 52, by + 18, bx + 124, by + (64 if not is_alt else 46), 19, C_CREAM, C_FUR_DARK, 14)
+
+        draw_bluey_eyes(ctx, bx + 24, by - 54, mode="open", pupil_dx=8, pupil_dy=4, brow_mode="happy")
+        draw_nerd_glasses(ctx, bx + 24, by - 52)
+        draw_snout_and_mouth(ctx, bx + 32, by - 8, mouth_mode="grin" if not is_alt else "tongue_out")
+
+        # Mini-laptop sitting in front of the mouse
+        draw_mini_laptop(ctx, bx + 144, by + 68, screen_glow=is_alt)
+
+        # Near typing arm alternating opposite to far arm
+        draw_arm(ctx, bx - 44, by + 22, bx + 98, by + (50 if not is_alt else 70), 21, C_CREAM, C_FUR, 15)
+
+    elif name in ("chase_1", "chase_2"):
+        # Excitedly bounding & reaching UPWARD chasing a fluttering butterfly!
+        is_hop = (name == "chase_2")
+        bx, by = 248, 266 if is_hop else 284
+        tilt = 0.14 if not is_hop else 0.08
+
+        draw_tail(ctx, bx - 70, by + 84, "walk_high")
+        draw_ear(ctx, bx + 56, by - 120, 46, 50, rot=0.45, is_far=True)
+        # Far paw reaching eagerly UP toward the sky!
+        draw_arm(ctx, bx + 48, by - 4, bx + 126, by - (112 if is_hop else 86), 20, C_CREAM, C_FUR_DARK, 15)
+
+        if not is_hop:
+            draw_leg_and_foot(ctx, bx + 26, by + 88, bx + 62, BASELINE_Y - 22, -0.28, C_FUR_DARK)
+            draw_leg_and_foot(ctx, bx - 26, by + 90, bx - 58, BASELINE_Y - 26, 0.36, C_FUR)
+        else:
+            draw_leg_and_foot(ctx, bx + 26, by + 86, bx + 64, by + 148, -0.35, C_FUR_DARK)
+            draw_leg_and_foot(ctx, bx - 26, by + 88, bx - 64, by + 154, 0.44, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=156, bh=224, tilt=tilt, squash_x=0.97, squash_y=1.04)
+        draw_ear(ctx, bx - 66, by - 114, 54, 58, rot=-0.42)
+        draw_arm(ctx, bx - 44, by + 6, bx + 84, by - (98 if is_hop else 62), 22, C_CREAM, C_FUR, 16)
+
+        draw_bluey_eyes(ctx, bx + 24, by - 54, mode="open", pupil_dx=8, pupil_dy=-9, brow_mode="high_curious")
+        draw_snout_and_mouth(ctx, bx + 34, by - 8, mouth_mode="big_laugh")
+
+    elif name in ("knock_1", "knock_2"):
+        # Knocking curiously on the screen glass -> friendly enthusiastic wave!
+        is_wave = (name == "knock_2")
+        bx, by = 248, 294
+
+        draw_tail(ctx, bx - 68, by + 90, "curly")
+        draw_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.32, is_far=True)
+        draw_arm(ctx, bx + 56, by + 18, bx + 98, by + 56, 20, C_CREAM, C_FUR_DARK, 14)
+        draw_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=164, bh=232, tilt=(0.04 if not is_wave else -0.05))
+        draw_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.30)
+
+        if not is_wave:
+            # Leaning in curiously, big near paw tapping right on the screen glass!
+            draw_bluey_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=2, pupil_dy=0, brow_mode="high_curious")
+            draw_snout_and_mouth(ctx, bx + 26, by - 10, mouth_mode="tiny_o")
+            draw_arm(ctx, bx - 48, by + 20, bx + 62, by + 20, 23, C_CREAM, C_FUR, 19)
+            draw_comic_sparkle(ctx, bx + 90, by + 14, 13, C_SHOCK)
+        else:
+            # Big happy grin & joyful high wave!
+            draw_bluey_eyes(ctx, bx + 20, by - 56, mode="happy_closed", brow_mode="happy")
+            draw_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="big_laugh")
+            draw_arm(ctx, bx - 48, by + 10, bx - 122, by - 96, 22, C_CREAM, C_FUR, 17)
+            # Cute wave motion arcs next to waving paw
+            ctx.set_line_width(4.5)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            set_rgba(ctx, C_OUTLINE)
+            ctx.new_path()
+            ctx.arc(bx - 124, by - 98, 28, math.pi * 0.95, math.pi * 1.48)
+            ctx.stroke()
+
+    elif name == "roll_1":
+        # Tucked-up cute cartoon somersault ball centered cleanly for 360° QML spin!
+        cx, cy = 256, 300
+        # Curly tail wrapped around outside of ball
+        ctx.save()
+        ctx.new_path()
+        ctx.arc(cx, cy, 118, math.pi * 0.55, math.pi * 1.35)
+        set_rgba(ctx, C_OUTLINE)
+        ctx.set_line_width(22.0)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.stroke_preserve()
+        set_rgba(ctx, C_PINK)
+        ctx.set_line_width(10.5)
+        ctx.stroke()
+        ctx.restore()
+
+        # Round rolling cartoon ball body
+        draw_oval(ctx, cx, cy, 108, 104)
+        stroke_fill(ctx, C_FUR, lw=8.0)
+
+        # Clipped Bluey patches & tummy swirl inside ball
+        ctx.save()
+        draw_oval(ctx, cx, cy, 104, 100)
+        ctx.clip()
+        draw_oval(ctx, cx - 42, cy - 42, 54, 48)
+        set_rgba(ctx, C_FUR_DARK)
+        ctx.fill()
+        draw_oval(ctx, cx + 22, cy + 32, 66, 56)
+        set_rgba(ctx, C_CREAM)
+        ctx.fill()
+        ctx.restore()
+
+        # Tucked ears hugging the ball
+        draw_ear(ctx, cx - 56, cy - 72, 42, 44, rot=-0.55, folded=True)
+        draw_ear(ctx, cx + 44, cy - 78, 38, 40, rot=0.55, is_far=True, folded=True)
+        # Cute squeezed tumbling face & tucked paws!
+        draw_bluey_eyes(ctx, cx + 12, cy - 16, mode="yawn_squeeze", brow_mode="happy", eye_scale=0.86)
+        draw_snout_and_mouth(ctx, cx + 24, cy + 20, mouth_mode="tiny_o", snout_scale=0.88)
+        draw_oval(ctx, cx - 34, cy + 44, 18, 15)
+        stroke_fill(ctx, C_CREAM, lw=6.0)
+        draw_oval(ctx, cx + 56, cy + 50, 18, 15)
+        stroke_fill(ctx, C_CREAM, lw=6.0)
+
+    elif name == "roll_2":
+        # Sheepish dizzy grin right after landing the 360° somersault!
+        bx, by = 248, 298
+        draw_tail(ctx, bx - 68, by + 88, "curly")
+        draw_ear(ctx, bx + 56, by - 114, 46, 50, rot=0.52, is_far=True, folded=True)
+        draw_arm(ctx, bx + 54, by + 20, bx + 104, by + 44, 20, C_CREAM, C_FUR_DARK, 14)
+        draw_leg_and_foot(ctx, bx + 34, by + 90, bx + 44, BASELINE_Y - 16, 0.14, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 32, by + 92, bx - 38, BASELINE_Y - 14, -0.14, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=164, bh=228, tilt=0.07)
+        draw_ear(ctx, bx - 64, by - 110, 54, 58, rot=-0.52, folded=True)
+        # Near paw rubbing head bashfully
+        draw_arm(ctx, bx - 50, by + 16, bx - 74, by - 78, 21, C_CREAM, C_FUR, 15)
+
+        draw_bluey_eyes(ctx, bx + 20, by - 52, mode="dizzy", brow_mode="high_curious")
+        draw_snout_and_mouth(ctx, bx + 28, by - 6, mouth_mode="grin")
+
+    elif name in ("bubbles_1", "bubbles_2"):
+        # Blowing soap bubbles with puffed cheeks -> gazing up in delight!
+        is_watch = (name == "bubbles_2")
+        bx, by = 228, 294
+
+        draw_tail(ctx, bx - 68, by + 90, "curly")
+        draw_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.35, is_far=True)
+        draw_arm(ctx, bx + 54, by + 20, bx + 94, by + 56, 20, C_CREAM, C_FUR_DARK, 14)
+        draw_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=164, bh=232, tilt=(-0.05 if is_watch else 0.03))
+        draw_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.32)
+
+        # Bubble wand held in near paw!
+        wx, wy = (bx + 104, by + 18) if is_watch else (bx + 114, by - 10)
+        draw_arm(ctx, bx - 44, by + 22, wx - 22, wy + 28, 21, C_CREAM, C_FUR, 15)
+        ctx.save()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.new_path()
+        ctx.move_to(wx - 22, wy + 28)
+        ctx.line_to(wx + 6, wy - 8)
+        set_rgba(ctx, C_OUTLINE)
+        ctx.set_line_width(10.0)
+        ctx.stroke_preserve()
+        set_rgba(ctx, C_CHEESE)
+        ctx.set_line_width(4.5)
+        ctx.stroke()
+        draw_oval(ctx, wx + 14, wy - 20, 14, 18, rot=0.25)
+        stroke_fill(ctx, C_BUBBLE, lw=4.8)
+        ctx.restore()
+
+        if not is_watch:
+            draw_bluey_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=8, pupil_dy=1, brow_mode="happy")
+            draw_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="tiny_o", cheek_puff=0.72)
+        else:
+            draw_bluey_eyes(ctx, bx + 20, by - 58, mode="open", pupil_dx=6, pupil_dy=-9, brow_mode="high_curious")
+            draw_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="grin")
+
+    elif name in ("coffee_1", "coffee_2"):
+        # Cozy sipping mini coffee mug -> GIGANTIC wide-awake caffeine eyes!
+        is_buzz = (name == "coffee_2")
+        bx, by = 236, 294
+
+        draw_tail(ctx, bx - 68, by + 90, "up_wiggly" if is_buzz else "curly")
+        draw_ear(ctx, bx + 54, by - 118, 46, 50, rot=(0.24 if is_buzz else 0.36), is_far=True)
+        draw_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0, C_FUR)
+
+        draw_upright_body(ctx, bx, by, bw=164, bh=232, squash_x=(0.98 if is_buzz else 1.0), squash_y=(1.03 if is_buzz else 1.0))
+        draw_ear(ctx, bx - 62, by - 114, 54, 58, rot=(-0.22 if is_buzz else -0.34))
+
+        if not is_buzz:
+            draw_arm(ctx, bx + 56, by + 20, bx + 98, by + 32, 20, C_CREAM, C_FUR_DARK, 14)
+            draw_bluey_eyes(ctx, bx + 20, by - 56, mode="happy_closed", brow_mode="relaxed")
+            draw_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="sleep_smile")
+            draw_coffee_mug(ctx, bx + 78, by + 30, rot=-0.08)
+            draw_arm(ctx, bx - 44, by + 24, bx + 56, by + 38, 21, C_CREAM, C_FUR, 15)
+        else:
+            # WIDE AWAKE CAFFEINE ENERGY!!
+            draw_arm(ctx, bx + 56, by + 16, bx + 114, by - 22, 20, C_CREAM, C_FUR_DARK, 14)
+            draw_coffee_mug(ctx, bx + 124, by - 36, rot=0.18)
+            draw_bluey_eyes(ctx, bx + 20, by - 56, mode="wide", pupil_dx=4, pupil_dy=0, brow_mode="shock", eye_scale=1.08)
+            draw_snout_and_mouth(ctx, bx + 28, by - 6, mouth_mode="big_laugh")
+            draw_arm(ctx, bx - 48, by + 14, bx - 106, by - 44, 21, C_CREAM, C_FUR, 15)
+            draw_comic_sparkle(ctx, bx - 118, by - 88, 13, C_SHOCK)
+            draw_comic_sparkle(ctx, bx + 102, by - 112, 11, C_SHOCK)
+
+    elif name in ("jetpack_1", "jetpack_2"):
+        # Superhero Jetpack flight pose soaring aerodynamically across the screen!
+        big_flame = (name == "jetpack_2")
+        bx, by = 264, 266
+
+        ctx.save()
+        ctx.translate(bx, by)
+        ctx.rotate(0.62)
+
+        # Twin-nozzle cartoon jetpack strapped neatly on her back!
+        draw_jetpack(ctx, -84, 16, rot=0.18, big_flame=big_flame)
+        draw_tail(ctx, -64, 96, "walk_low")
+        draw_ear(ctx, 50, -116, 44, 48, rot=0.38, is_far=True)
+        # Superhero far arm stretched forward!
+        draw_arm(ctx, 48, -14, 116, -98, 19, C_CREAM, C_FUR_DARK, 15)
+        # Trailing superhero legs
+        draw_leg_and_foot(ctx, 22, 92, 14, 154, 0.65, C_FUR_DARK)
+        draw_leg_and_foot(ctx, -24, 92, -36, 156, 0.72, C_FUR)
+
+        draw_upright_body(ctx, 0, 0, bw=154, bh=222)
+        draw_ear(ctx, -58, -112, 52, 56, rot=-0.42)
+        # Near superhero arm stretched forward!
+        draw_arm(ctx, -40, -10, 62, -106, 21, C_CREAM, C_FUR, 16)
+
+        draw_bluey_eyes(ctx, 20, -54, mode="open", pupil_dx=6, pupil_dy=-4, brow_mode="high_curious")
+        # Cool aviator goggles perched on forehead
+        draw_nerd_glasses(ctx, 18, -86)
+        draw_snout_and_mouth(ctx, 28, -8, mouth_mode="big_laugh")
+        ctx.restore()
+
+    elif name in ("juggle_1", "juggle_2"):
+        # Proudly juggling 3 mini cheese cubes (balls animated live in ExtraSceneOverlay)!
+        is_alt = (name == "juggle_2")
+        bx, by = 248, 294
+
+        draw_tail(ctx, bx - 68, by + 90, "curly")
+        draw_ear(ctx, bx + 54, by - 118, 46, 50, rot=0.34, is_far=True)
+        draw_leg_and_foot(ctx, bx + 32, by + 92, bx + 34, BASELINE_Y - 16, 0.0, C_FUR_DARK)
+        draw_leg_and_foot(ctx, bx - 30, by + 94, bx - 30, BASELINE_Y - 14, 0.0, C_FUR)
+
+        # Far arm alternating high toss / low catch
+        draw_arm(ctx, bx + 54, by + 12, bx + 114, by + (-44 if not is_alt else 24), 20, C_CREAM, C_FUR_DARK, 15)
+
+        draw_upright_body(ctx, bx, by, bw=162, bh=230, tilt=(-0.04 if not is_alt else 0.04))
+        draw_ear(ctx, bx - 62, by - 114, 54, 58, rot=-0.32)
+
+        # Near arm alternating opposite to far arm
+        draw_arm(ctx, bx - 50, by + 14, bx - 112, by + (24 if not is_alt else -44), 22, C_CREAM, C_FUR, 16)
+
+        draw_bluey_eyes(ctx, bx + 20, by - 56, mode="open", pupil_dx=(4 if not is_alt else -3), pupil_dy=-9, brow_mode="high_curious")
+        draw_snout_and_mouth(ctx, bx + 28, by - 10, mouth_mode="grin")
+
     elif name == "startle":
         # PEAK CARTOON SHOCK — launched mid-air with connected splayed legs & bug eyes!
         bx, by = 250, 250
@@ -928,6 +1314,14 @@ ALL_SPRITES = [
     "yawn", "sleep_1", "sleep_2",
     "dance_1", "dance_2",
     "jump_1", "jump_2",
+    "hacker_1", "hacker_2",
+    "chase_1", "chase_2",
+    "knock_1", "knock_2",
+    "roll_1", "roll_2",
+    "bubbles_1", "bubbles_2",
+    "coffee_1", "coffee_2",
+    "jetpack_1", "jetpack_2",
+    "juggle_1", "juggle_2",
     "startle",
 ]
 

@@ -16,6 +16,15 @@ Ein transparentes KDE-Plasma-6-Desktop-Widget für **CachyOS (Wayland & X11)**: 
   - **Tanzen**: Tanzt fröhlich mit schwebenden Musiknoten (`♪`, `♫`) quer über den Bildschirm
   - **Freudig springen**: Hüpft in großen, fröhlichen Bögen mit Funkel-Sternchen über den Bildschirm
   - **Teleportieren**: Löst sich in einem leuchtenden Beam-Lichtstrahl mit Energie-Ringen auf und materialisiert sich an einer anderen Bildschirmposition
+  - **8 Extra-Szenen (exklusiv für HoloHUD & Bluey)**:
+    - **Hacker-Maus**: Tippt hektisch auf einem Mini-Laptop / schwebenden Holo-Terminal mit aufsteigendem Code (`0`, `1`, `</>`)
+    - **Jagen**: Verfolgt einen flatternden Schmetterling bzw. eine kleine Holo-Drohne quer über den Bildschirm
+    - **Ans Glas klopfen & winken**: Klopft neugierig gegen die Scheibe (mit Touch-Ringen) und winkt freundlich
+    - **Stolpern & Purzelbaum**: Rollt eine volle 360°-Drehung übers Widget und landet mit kreisenden Schwindel-Sternchen
+    - **Seifenblasen pusten**: Pustet schillernde Seifenblasen / Holo-Energiekugeln in die Luft
+    - **Kaffee-Pause**: Schlürft heißen Kaffee und bekommt danach einen kurzen Koffein-Schub mit riesigen wachen Augen
+    - **Jetpack-Flug**: Saust mit Mini-Jetpack / Holo-Booster im hohen Bogen durch die Luft
+    - **Käse-Jonglage**: Jongliert stolz 3 kleine Käsewürfel / leuchtende Holo-Orbs
   - **Müde werden & Einnicken**: Gähnt nach längerem Leerlauf und döst mit schwebenden „Zzz“-Blasen ein
   - **Rückkehr-Reaktion**: Zuckt bei der ersten Maus- oder Tastatureingabe kurz erschrocken zusammen (`!`) und huscht blitzschnell weg
 - **Drei wählbare Maus-Stile**:

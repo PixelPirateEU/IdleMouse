@@ -1,5 +1,7 @@
 # IdleMouse – KDE Plasma 6 Desktop-Widget
 
+![Vorschau der drei IdleMouse-Stile: HoloHUD Hologramm, Bluey Cartoon & Bilderbuch](docs/preview.png)
+
 Ein transparentes KDE-Plasma-6-Desktop-Widget für **CachyOS (Wayland & X11)**: Sobald dein PC im Leerlauf ist (Standard: **60 Sekunden** ohne Maus- oder Tastatureingaben), erscheint eine animierte Maus auf deinem Desktop und vertreibt sich mit vielen witzigen Szenen die Zeit — bis du Maus oder Tastatur wieder bewegst.
 
 Standardmäßig startet das Widget mit der **Hologramm-Maus im HoloHUD-Design**; in den Einstellungen oder per Rechtsklick kannst du jederzeit zwischen **drei liebevoll gestalteten Maus-Stilen** wechseln.
